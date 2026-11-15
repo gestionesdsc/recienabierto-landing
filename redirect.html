@@ -113,42 +113,18 @@
       margin-bottom: 20px;
     }
 
-    /* INSTRUCCIONES 2 PASOS */
-    .steps-box {
+    /* MENSAJE CLARO Y DIRECTO */
+    .app-message-box {
       background: #F8FAFC;
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px 16px;
-      text-align: left;
+      padding: 16px 18px;
+      text-align: center;
       margin-bottom: 22px;
-    }
-
-    .step-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 13.5px;
-      line-height: 1.4;
+      font-size: 14.5px;
+      line-height: 1.5;
       color: #334155;
-    }
-
-    .step-row:not(:last-child) {
-      margin-bottom: 10px;
-    }
-
-    .step-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: var(--navy);
-      color: #FFFFFF;
-      font-size: 11px;
-      font-weight: 800;
-      flex-shrink: 0;
-      margin-top: 1px;
+      font-weight: 500;
     }
 
     /* BOTONES */
@@ -262,17 +238,8 @@
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
     <div class="badge-invite">🎁 INVITACIÓN AL SORTEO</div>
     <h1 class="app-title">Consigue tus participaciones</h1>
-    <p class="app-subtitle">Para participar gratis en este sorteo exclusivo entra desde la app de Recién Abierto.</p>
-
-    <div class="steps-box">
-      <div class="step-row">
-        <span class="step-badge">1</span>
-        <span>Instala la app gratis si aún no la tienes.</span>
-      </div>
-      <div class="step-row">
-        <span class="step-badge">2</span>
-        <span>Vuelve aquí y pulsa <strong>Entrar al sorteo</strong>.</span>
-      </div>
+    <div id="action-prompt" class="app-message-box">
+      ¿Todavía no tienes Recién Abierto? Descárgala gratis y, cuando termine la instalación, vuelve a este WhatsApp y pulsa de nuevo el mismo enlace.
     </div>
 
     <!-- Botón Principal: Descargar -->
@@ -280,7 +247,7 @@
       DESCARGAR RECIÉN ABIERTO
     </a>
 
-    <!-- Botón Secundario: Entrar al sorteo -->
+    <!-- Botón Secundario: Alternativa si ya tiene la app -->
     <a id="btn-open-app" href="#" class="btn-secondary">
       <span>Ya tengo la app · Entrar al sorteo</span>
       <span style="margin-left:6px;">→</span>
@@ -300,8 +267,8 @@
     <div class="badge-invite">🎁 SORTEO EN RECIÉN ABIERTO</div>
     <h1 class="app-title">Abre este enlace desde tu móvil</h1>
     <p class="app-subtitle" style="margin-bottom:12px;">Los sorteos y participaciones se gestionan exclusivamente dentro de la aplicación móvil oficial.</p>
-    <div class="steps-box" style="text-align:center;">
-      <p style="font-size:13px;color:#475569;margin:0;">Escanea o comparte este enlace con tu teléfono para activar tu participación.</p>
+    <div class="app-message-box" style="margin-bottom:16px;">
+      ¿Todavía no tienes la app? Descárgala gratis en tu teléfono móvil y pulsa el enlace de WhatsApp para conseguir tus participaciones.
     </div>
     <button type="button" id="btn-copy-desktop" class="btn-primary" style="margin-bottom:0;">
       COPIAR ENLACE AL PORTAPAPELES
@@ -422,21 +389,9 @@
         if (badgeEl) badgeEl.textContent = '📍 RECIÉN ABIERTO';
         const titleEl = actionCardEl.querySelector('.app-title');
         if (titleEl) titleEl.textContent = 'Descubre este negocio';
-        const subtitleEl = actionCardEl.querySelector('.app-subtitle');
-        if (subtitleEl) subtitleEl.textContent = 'Para consultar la carta, eventos y novedades de este local entra desde la app de Recién Abierto.';
-        
-        const stepsBox = actionCardEl.querySelector('.steps-box');
-        if (stepsBox) {
-          stepsBox.innerHTML = `
-            <div class="step-row">
-              <span class="step-badge">1</span>
-              <span>Instala la app gratis si aún no la tienes.</span>
-            </div>
-            <div class="step-row">
-              <span class="step-badge">2</span>
-              <span>Abre este negocio en la aplicación.</span>
-            </div>
-          `;
+        const promptEl = document.getElementById('action-prompt');
+        if (promptEl) {
+          promptEl.textContent = '¿Todavía no tienes Recién Abierto? Descárgala gratis y, cuando termine la instalación, vuelve a este enlace para abrir la ficha en la app.';
         }
         btnOpenApp.innerHTML = "<span>Ya tengo la app · Abrir en la app</span> <span style='margin-left:6px;'>→</span>";
 
