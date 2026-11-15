@@ -670,8 +670,13 @@
       <h3 id="modal-title" class="modal-title">Participar en el sorteo</h3>
       <p id="modal-desc" class="modal-desc">Para conseguir participaciones y ganar este premio, abre la app de Recién Abierto.</p>
       
-      <a id="modal-download-link" href="#" class="modal-btn-download">DESCARGAR APP GRATIS</a>
-      <a id="modal-open-link" href="#" class="modal-btn-open">¿Ya tienes la app? Entrar al sorteo</a>
+      <div id="modal-instructions" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:16px;text-align:left;font-size:13px;line-height:1.45;color:#334155;">
+        <p style="margin:0 0 6px 0;"><strong>1.</strong> Instala la app si aún no la tienes.</p>
+        <p style="margin:0;"><strong>2.</strong> Después de instalarla, vuelve aquí y pulsa <strong>Entrar al sorteo</strong>.</p>
+      </div>
+
+      <a id="modal-download-link" href="#" target="_blank" rel="noopener noreferrer" class="modal-btn-download">DESCARGAR APP GRATIS</a>
+      <a id="modal-open-link" href="#" class="modal-btn-open">Ya tengo la app · Entrar al sorteo →</a>
     </div>
   </div>
 
@@ -1042,18 +1047,44 @@
         title.textContent = item.title;
         desc.textContent = 'Gana este premio de ' + item.organizer + '. Para conseguir tus participaciones gratuitas entra en Recién Abierto.';
 
-        var appSchemeUrl = 'recienabierto://sorteos/' + item.id + window.location.search;
+        var searchParams = new URLSearchParams(window.location.search);
+        var refToken = searchParams.get('ref');
+        var requestId = null;
+        if (refToken && /^[0-9a-f]{64}$/i.test(refToken.trim())) {
+          refToken = refToken.trim().toLowerCase();
+          searchParams.set('ref', refToken);
+          try {
+            if (window.crypto && window.crypto.randomUUID) {
+              requestId = window.crypto.randomUUID().toLowerCase();
+            }
+          } catch(e) {}
+          if (requestId) searchParams.set('rid', requestId);
+
+          try {
+            localStorage.setItem('ra_pending_referral_v1', JSON.stringify({
+              token: refToken,
+              promoId: item.id,
+              businessId: item.business_id,
+              path: 'sorteos/' + item.id,
+              timestamp: Date.now()
+            }));
+          } catch(e) {}
+        }
+
+        var appSchemeUrl = 'recienabierto://sorteos/' + item.id + (searchParams.toString() ? '?' + searchParams.toString() : '');
         openLink.href = appSchemeUrl;
+
+        var playStoreRef = refToken ? ('&referrer=' + encodeURIComponent('ref=' + refToken + (requestId ? '&rid=' + requestId : '') + '&promo=' + item.id)) : '';
 
         if (isAndroid) {
           dlLink.textContent = 'DESCARGAR EN GOOGLE PLAY';
-          dlLink.href = 'intent://details?id=com.recienabierto.recienabierto#Intent;scheme=market;package=com.android.vending;end';
+          dlLink.href = 'intent://details?id=com.recienabierto.recienabierto' + playStoreRef + '#Intent;scheme=market;package=com.android.vending;end';
         } else if (isIOS) {
           dlLink.textContent = 'DESCARGAR EN APP STORE';
           dlLink.href = 'itms-apps://apps.apple.com/app/id6766087032';
         } else {
           dlLink.textContent = 'DESCARGAR PARA MÓVIL';
-          dlLink.href = 'https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto';
+          dlLink.href = 'https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto' + playStoreRef;
         }
 
         // Intento directo si está en móvil

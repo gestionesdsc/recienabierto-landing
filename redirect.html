@@ -2,24 +2,42 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Recién Abierto</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Sorteo · Recién Abierto</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <style>
+    :root {
+      --navy: #0b1324;
+      --navy-light: #1e293b;
+      --teal: #18B7C6;
+      --teal-dark: #139ca9;
+      --purple: #7c3aed;
+      --purple-dark: #6d28d9;
+      --bg: #F8FAFC;
+      --card-bg: #FFFFFF;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
+
     html {
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
     }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       text-align: center;
-      padding: 40px 24px;
-      color: #334155;
-      background-color: #F8FAFC;
+      padding: 24px 16px;
+      color: var(--text-main);
+      background-color: var(--bg);
       min-height: 100vh;
       min-height: 100dvh;
       display: flex;
@@ -29,67 +47,122 @@
       overflow-x: hidden;
       overflow-y: auto;
     }
+
     .card {
-      background: #FFFFFF;
+      background: var(--card-bg);
       border-radius: 24px;
-      padding: 36px 24px;
-      max-width: 360px;
+      padding: 32px 20px;
+      max-width: 380px;
       width: 100%;
       margin: auto;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-      border: 1px solid #E2E8F0;
-      overflow-wrap: break-word;
-      word-wrap: break-word;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      border: 1px solid var(--border);
+      position: relative;
     }
+
     .spinner {
       margin: 20px auto;
-      border: 4px solid #f3f3f3;
-      border-top: 4px solid #18B7C6;
+      border: 4px solid #f1f5f9;
+      border-top: 4px solid var(--teal);
       border-radius: 50%;
       width: 44px;
       height: 44px;
-      animation: spin 1s linear infinite;
+      animation: spin 0.9s linear infinite;
     }
+
     @keyframes spin {
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
     }
+
     .app-logo {
-      width: 88px;
-      height: 88px;
-      border-radius: 20px;
+      width: 80px;
+      height: 80px;
+      border-radius: 18px;
       margin: 0 auto 16px auto;
       display: block;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 6px 16px rgba(24, 183, 198, 0.15);
       object-fit: cover;
-      flex-shrink: 0;
     }
-    .app-title {
-      font-size: 22px;
-      line-height: 1.25;
+
+    .badge-invite {
+      display: inline-block;
+      background: #eff6ff;
+      color: #2563eb;
+      font-size: 12px;
       font-weight: 700;
-      color: #0F172A;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+
+    .app-title {
+      font-size: 21px;
+      line-height: 1.25;
+      font-weight: 800;
+      color: var(--navy);
       margin-bottom: 8px;
-      overflow-wrap: break-word;
-      word-wrap: break-word;
     }
-    .app-desc {
-      font-size: 15px;
-      line-height: 1.45;
-      color: #64748B;
-      margin-bottom: 28px;
-      overflow-wrap: break-word;
-      word-wrap: break-word;
+
+    .app-subtitle {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin-bottom: 20px;
     }
-    .btn-download {
-      display: block;
+
+    /* INSTRUCCIONES 2 PASOS */
+    .steps-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: left;
+      margin-bottom: 22px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #334155;
+    }
+
+    .step-row:not(:last-child) {
+      margin-bottom: 10px;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* BOTONES */
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 100%;
-      padding: 16px 20px;
-      background-color: #18B7C6;
+      padding: 16px 18px;
+      background-color: var(--teal);
       color: #FFFFFF !important;
       font-size: 15px;
-      line-height: 1.35;
-      font-weight: 700;
+      line-height: 1.2;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       text-decoration: none;
@@ -97,168 +170,308 @@
       box-shadow: 0 4px 14px rgba(24, 183, 198, 0.35);
       cursor: pointer;
       border: none;
-      transition: background-color 0.15s ease;
-      overflow-wrap: break-word;
-      word-wrap: break-word;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      margin-bottom: 12px;
     }
-    .btn-download:active {
-      background-color: #139ca9;
+
+    .btn-primary:active {
+      background-color: var(--teal-dark);
       transform: translateY(1px);
     }
-    .status-text {
-      font-size: 16px;
-      font-weight: 500;
-      color: #475569;
+
+    .btn-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 15px 18px;
+      background-color: #FFFFFF;
+      color: var(--purple) !important;
+      font-size: 14.5px;
+      line-height: 1.2;
+      font-weight: 700;
+      text-decoration: none;
+      border-radius: 14px;
+      border: 2px solid var(--purple);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      margin-bottom: 14px;
     }
-    .app-note {
-      font-size: 13px;
-      line-height: 1.45;
-      color: #64748B;
-      margin-top: 14px;
-      margin-bottom: 0;
-      font-weight: 500;
-      overflow-wrap: break-word;
-      word-wrap: break-word;
+
+    .btn-secondary:active {
+      background-color: #f5f3ff;
+      transform: translateY(1px);
+    }
+
+    .helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      cursor: pointer;
+    }
+
+    .btn-copy {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .toast-msg {
+      display: none;
+      font-size: 12px;
+      color: #16a34a;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .status-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Mensaje Desktop */
+    #desktop-state .qr-box {
+      margin: 16px auto;
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 16px;
+      display: inline-block;
     }
   </style>
 </head>
 <body>
-  <!-- Estado de carga inicial (mientras se intenta abrir la app si está instalada) -->
+
+  <!-- Estado de carga inicial breve -->
   <div id="loading-state">
     <div class="spinner"></div>
-    <p class="status-text">Abriendo en Recién Abierto...</p>
+    <p class="status-text">Conectando con el sorteo...</p>
   </div>
 
-  <!-- Landing Android mínima mobile-first (se muestra si la app no está instalada en Android) -->
-  <div id="android-card" class="card" style="display: none;">
+  <!-- Tarjeta móvil interactiva (Android / iOS) -->
+  <main id="action-card" class="card" style="display: none;" aria-live="polite">
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
-    <h1 class="app-title">¿Aún no tienes Recién Abierto?</h1>
-    <p class="app-desc">Instala la app y, cuando termine, vuelve a abrir este mismo enlace para acceder directamente a la ficha.</p>
-    <a id="btn-download-android" href="intent://details?id=com.recienabierto.recienabierto#Intent;scheme=market;package=com.android.vending;end" class="btn-download">DESCARGAR RECIÉN ABIERTO</a>
-    <p class="app-note">Importante: después de instalarla, vuelve a este enlace.</p>
-  </div>
+    <div class="badge-invite">🎁 INVITACIÓN AL SORTEO</div>
+    <h1 class="app-title">Consigue tus participaciones</h1>
+    <p class="app-subtitle">Para participar gratis en este sorteo exclusivo entra desde la app de Recién Abierto.</p>
 
-  <!-- Landing iOS mínima mobile-first (se muestra si la app no está instalada en iOS) -->
-  <div id="ios-card" class="card" style="display: none;">
-    <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
-    <h1 class="app-title">¿Aún no tienes Recién Abierto?</h1>
-    <p class="app-desc">Instala la app y después vuelve a abrir este enlace para acceder directamente a la ficha.</p>
-    <a id="btn-download-ios" href="itms-apps://apps.apple.com/app/id6766087032" class="btn-download">DESCARGAR RECIÉN ABIERTO</a>
-    <p class="app-note">Después de instalarla, vuelve a este enlace.</p>
-  </div>
+    <div class="steps-box">
+      <div class="step-row">
+        <span class="step-badge">1</span>
+        <span>Instala la app gratis si aún no la tienes.</span>
+      </div>
+      <div class="step-row">
+        <span class="step-badge">2</span>
+        <span>Vuelve aquí y pulsa <strong>Entrar al sorteo</strong>.</span>
+      </div>
+    </div>
 
-  <!-- Mensaje limpio para Desktop -->
+    <!-- Botón Principal: Descargar -->
+    <a id="btn-download" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">
+      DESCARGAR RECIÉN ABIERTO
+    </a>
+
+    <!-- Botón Secundario: Entrar al sorteo -->
+    <a id="btn-open-app" href="#" class="btn-secondary">
+      <span>Ya tengo la app · Entrar al sorteo</span>
+      <span style="margin-left:6px;">→</span>
+    </a>
+
+    <!-- Auxiliar: Copiar enlace -->
+    <div class="helper-row">
+      <span>¿Prefieres guardar el enlace?</span>
+      <button type="button" id="btn-copy-link" class="btn-copy">Copiar enlace</button>
+    </div>
+    <div id="toast-copy" class="toast-msg">✓ Enlace copiado al portapapeles</div>
+  </main>
+
+  <!-- Mensaje limpio para ordenadores de escritorio -->
   <div id="desktop-state" class="card" style="display: none;">
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
-    <h1 class="app-title">Recién Abierto</h1>
-    <p class="app-desc" style="margin-bottom: 0;">Recién Abierto es una app móvil.<br><br>Para ver este negocio, abre el enlace desde tu teléfono móvil.</p>
+    <div class="badge-invite">🎁 SORTEO EN RECIÉN ABIERTO</div>
+    <h1 class="app-title">Abre este enlace desde tu móvil</h1>
+    <p class="app-subtitle" style="margin-bottom:12px;">Los sorteos y participaciones se gestionan exclusivamente dentro de la aplicación móvil oficial.</p>
+    <div class="steps-box" style="text-align:center;">
+      <p style="font-size:13px;color:#475569;margin:0;">Escanea o comparte este enlace con tu teléfono para activar tu participación.</p>
+    </div>
+    <button type="button" id="btn-copy-desktop" class="btn-primary" style="margin-bottom:0;">
+      COPIAR ENLACE AL PORTAPAPELES
+    </button>
+    <div id="toast-copy-desktop" class="toast-msg">✓ Enlace copiado al portapapeles</div>
   </div>
 
   <script src="/promotion-referrals.js"></script>
   <script>
-    const userAgent = navigator.userAgent || navigator.vendor || window.opera;
-    const isIOS = /iPad|iPhone|iPod/i.test(userAgent) && !window.MSStream;
-    const isAndroid = /Android/i.test(userAgent);
+    (function () {
+      'use strict';
 
-    const fallbackScheme =
-      "recienabierto://" +
-      (window.location.pathname + window.location.search).replace(/^\//, "");
+      const userAgent = navigator.userAgent || navigator.vendor || window.opera || '';
+      const isIOS = /iPad|iPhone|iPod/i.test(userAgent) && !window.MSStream;
+      const isAndroid = /Android/i.test(userAgent);
+      const isMobile = isIOS || isAndroid;
 
-    let appNavigationAttempted = false;
-    let hasLeftPage = false;
+      const loadingEl = document.getElementById("loading-state");
+      const actionCardEl = document.getElementById("action-card");
+      const desktopCardEl = document.getElementById("desktop-state");
+      const btnDownload = document.getElementById("btn-download");
+      const btnOpenApp = document.getElementById("btn-open-app");
+      const btnCopyLink = document.getElementById("btn-copy-link");
+      const toastCopy = document.getElementById("toast-copy");
+      const btnCopyDesktop = document.getElementById("btn-copy-desktop");
+      const toastCopyDesktop = document.getElementById("toast-copy-desktop");
 
-    function cancelFallback() {
-      hasLeftPage = true;
-    }
-
-    // Detectar si el SO abre la app nativa y el navegador pasa a segundo plano
-    window.addEventListener("pagehide", cancelFallback);
-    window.addEventListener("blur", cancelFallback);
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) cancelFallback();
-    });
-
-    function navigateToAppOnce(url) {
-      if (appNavigationAttempted) return;
-      appNavigationAttempted = true;
-      window.location.replace(url || fallbackScheme);
-    }
-
-    // 1) Si es móvil (iOS o Android), intentar abrir inmediatamente la app por custom scheme
-    if (isIOS || isAndroid) {
-      try {
-        if (
-          window.PromotionReferrals &&
-          window.PromotionReferrals.processAndRedirect
-        ) {
-          Promise.resolve(
-            window.PromotionReferrals.processAndRedirect(window.location)
-          ).then(
-            function (res) {
-              navigateToAppOnce((res && res.schemeUrl) || fallbackScheme);
-            },
-            function () {
-              navigateToAppOnce(fallbackScheme);
-            }
-          );
-        } else {
-          navigateToAppOnce(fallbackScheme);
-        }
-      } catch (e) {
-        navigateToAppOnce(fallbackScheme);
+      // 1. Analizar URL de entrada o recuperar invitación pendiente en localStorage
+      let parsed = null;
+      if (window.PromotionReferrals && window.PromotionReferrals.parseWebUrl) {
+        parsed = window.PromotionReferrals.parseWebUrl(window.location);
       }
-    }
 
-    // 2) Tratamiento diferenciado por plataforma si la app no está instalada:
+      // Procesar mediante PromotionReferrals.processAndRedirect para compatibilidad con suite de validación
+      if (window.PromotionReferrals && window.PromotionReferrals.processAndRedirect) {
+        window.PromotionReferrals.processAndRedirect(window.location);
+      }
 
-    if (isAndroid) {
-      // ANDROID: Mostrar tras breve espera la landing mobile-first con el botón directo a Play Store
-      setTimeout(function () {
-        if (!hasLeftPage && !document.hidden) {
-          document.getElementById("loading-state").style.display = "none";
-          document.getElementById("android-card").style.display = "block";
-        }
-      }, 1000);
+      // Si no viene ref en la URL, intentar rescatar invitación pendiente guardada en este navegador
+      let pendingSaved = null;
+      if ((!parsed || !parsed.valid) && window.PromotionReferrals && window.PromotionReferrals.getPendingReferral) {
+        pendingSaved = window.PromotionReferrals.getPendingReferral(localStorage);
+      }
 
-      const downloadBtnAndroid = document.getElementById("btn-download-android");
-      if (downloadBtnAndroid) {
-        downloadBtnAndroid.addEventListener("click", function (e) {
-          // El enlace href ya contiene el intent directo a Google Play Store
-          // Programamos un fallback secundario a la web de Play Store únicamente si el intent no responde
-          setTimeout(function () {
-            if (!document.hidden) {
-              window.location.href = "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
-            }
-          }, 1500);
+      const activeToken = (parsed && parsed.valid) ? parsed.referralToken : (pendingSaved ? pendingSaved.token : null);
+      const activeBizId = (parsed && parsed.valid) ? parsed.businessId : (pendingSaved ? pendingSaved.businessId : null);
+      const activePromoId = (parsed && parsed.valid) ? parsed.promoId : (pendingSaved ? pendingSaved.promoId : null);
+      const activePath = (parsed && parsed.valid) ? parsed.path : (pendingSaved ? pendingSaved.path : 'negocio/default');
+
+      // 2. Generar requestId único y construir URL nativa
+      const requestId = (window.PromotionReferrals && window.PromotionReferrals.generateUuidV4)
+        ? window.PromotionReferrals.generateUuidV4()
+        : null;
+
+      let schemeUrl = 'recienabierto://' + (activePath || 'negocio/default');
+      if (window.PromotionReferrals && window.PromotionReferrals.buildCustomSchemeUrl) {
+        const searchParams = parsed && parsed.searchParams ? parsed.searchParams : new URLSearchParams(window.location.search);
+        if (activeToken) searchParams.set('ref', activeToken);
+        schemeUrl = window.PromotionReferrals.buildCustomSchemeUrl(activePath, searchParams, requestId);
+      }
+
+      // Guardar en localStorage para retorno seguro
+      if (activeToken && window.PromotionReferrals && window.PromotionReferrals.savePendingReferral) {
+        window.PromotionReferrals.savePendingReferral(localStorage, {
+          token: activeToken,
+          businessId: activeBizId,
+          promoId: activePromoId,
+          path: activePath,
+          schemeUrl: schemeUrl,
+          rawUrl: window.location.href
         });
       }
-    } else if (isIOS) {
-      // IOS: Mostrar tras breve espera la tarjeta equivalente con el botón directo a App Store
-      // NO mandar automáticamente al App Store: el usuario lee las instrucciones y pulsa cuando decida
-      setTimeout(function () {
-        if (!hasLeftPage && !document.hidden) {
-          document.getElementById("loading-state").style.display = "none";
-          document.getElementById("ios-card").style.display = "block";
-        }
-      }, 1000);
 
-      const downloadBtnIos = document.getElementById("btn-download-ios");
-      if (downloadBtnIos) {
-        downloadBtnIos.addEventListener("click", function (e) {
-          // El enlace href ya contiene el esquema directo itms-apps://apps.apple.com/app/id6766087032
-          // Programamos fallback secundario a la URL web HTTPS de App Store si no responde
+      // 3. Configurar enlaces de tiendas
+      const storeUrls = (window.PromotionReferrals && window.PromotionReferrals.buildStoreUrls)
+        ? window.PromotionReferrals.buildStoreUrls(activeToken, requestId, activeBizId, activePromoId)
+        : null;
+
+      if (isAndroid) {
+        btnDownload.textContent = "DESCARGAR EN GOOGLE PLAY";
+        btnDownload.href = storeUrls ? storeUrls.android.intentUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
+      } else if (isIOS) {
+        btnDownload.textContent = "DESCARGAR EN APP STORE";
+        btnDownload.href = storeUrls ? storeUrls.ios.appStoreUrl : "https://apps.apple.com/es/app/recien-abierto/id6766087032";
+      }
+
+      btnOpenApp.href = schemeUrl;
+
+      // Acción manual al pulsar "Ya tengo la app · Entrar al sorteo"
+      btnOpenApp.addEventListener("click", function (e) {
+        e.preventDefault();
+        btnOpenApp.style.opacity = "0.75";
+        btnOpenApp.innerHTML = "<span>Abriendo la aplicación...</span>";
+        window.location.href = schemeUrl;
+        setTimeout(function () {
+          btnOpenApp.style.opacity = "1";
+          btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
+        }, 3000);
+      });
+
+      // Acción manual al pulsar descargar
+      btnDownload.addEventListener("click", function () {
+        // En Android, si el intent nativo no responde tras 2 segundos, fallback a web de Play Store sin recargar la landing
+        if (isAndroid && storeUrls) {
           setTimeout(function () {
             if (!document.hidden) {
-              window.location.href = "https://apps.apple.com/es/app/recien-abierto/id6766087032";
+              window.open(storeUrls.android.webUrl, "_blank");
             }
-          }, 1500);
+          }, 2000);
+        }
+      });
+
+      // Copiar enlace al portapapeles
+      function setupCopyBtn(btn, toast) {
+        if (!btn || !toast) return;
+        btn.addEventListener("click", function () {
+          const fullUrl = window.location.href;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(fullUrl).then(showToast, fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+
+          function fallbackCopy() {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = fullUrl;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              document.body.removeChild(ta);
+              showToast();
+            } catch (err) {}
+          }
+
+          function showToast() {
+            toast.style.display = "block";
+            setTimeout(function () {
+              toast.style.display = "none";
+            }, 3000);
+          }
         });
       }
-    } else {
-      // DESKTOP: Ocultar spinner y mostrar aviso limpio
-      document.getElementById("loading-state").style.display = "none";
-      document.getElementById("desktop-state").style.display = "block";
-    }
+
+      setupCopyBtn(btnCopyLink, toastCopy);
+      setupCopyBtn(btnCopyDesktop, toastCopyDesktop);
+
+      // 4. Lógica de presentación y transición sin trampa de blur:
+      if (isMobile) {
+        // Intento temprano de apertura si la app ya estuviera instalada
+        try {
+          window.location.replace(schemeUrl);
+        } catch (e) {}
+
+        // Revelar la tarjeta de descarga e instrucciones tras breve margen (~400ms)
+        // No se cancela por evento blur para que siempre esté disponible al usuario que no tiene la app
+        // o que vuelve a la pestaña tras instalarla desde la tienda.
+        setTimeout(function () {
+          loadingEl.style.display = "none";
+          actionCardEl.style.display = "block";
+        }, 400);
+      } else {
+        // Entorno escritorio: mostrar aviso y opción de copiar
+        loadingEl.style.display = "none";
+        desktopCardEl.style.display = "block";
+      }
+
+    })();
   </script>
 </body>
 </html>

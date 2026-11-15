@@ -7,13 +7,14 @@
  * El registro web de visitas de referidos está DESACTIVADO por diseño.
  * Una visita referral SOLO se contabiliza cuando el enlace llega y es procesado
  * dentro de la APP de Recién Abierto. La página web intermedia no envía peticiones
- * de registro a la Edge Function de referidos.
+ * de registro a la Edge Function de referidos para proteger contra bots y rastreadores.
  */
 
 (function (global) {
   'use strict';
 
   const STORAGE_KEY = 'ra_referral_visitor_id_v1';
+  const PENDING_REFERRAL_KEY = 'ra_pending_referral_v1';
   const TOKEN_REGEX = /^[0-9a-f]{64}$/i;
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const ENDPOINT_URL = 'https://ioghcoouqehcpplhspyd.supabase.co/functions/v1/promotion-referrals';
@@ -98,13 +99,72 @@
   }
 
   /**
-   * Analiza una URL para comprobar si es exactamente la ruta /negocio/ID con ref válido.
-   * Rechaza rutas con segmentos adicionales y funciona con o sin www.
+   * Guarda de forma persistente los datos del referido en el navegador
+   * para recuperarlos si el usuario instala la app y regresa a la página.
+   */
+  function savePendingReferral(storageObj, data) {
+    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!storage || !data || !data.token) return false;
+    try {
+      const payload = {
+        token: data.token.toLowerCase(),
+        businessId: data.businessId || null,
+        promoId: data.promoId || null,
+        targetType: data.targetType || 'negocio',
+        path: data.path || null,
+        schemeUrl: data.schemeUrl || null,
+        rawUrl: data.rawUrl || null,
+        timestamp: Date.now()
+      };
+      storage.setItem(PENDING_REFERRAL_KEY, JSON.stringify(payload));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Recupera la invitación pendiente guardada en el navegador (vigencia máxima: 48 horas).
+   */
+  function getPendingReferral(storageObj) {
+    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!storage) return null;
+    try {
+      const raw = storage.getItem(PENDING_REFERRAL_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.timestamp && (Date.now() - parsed.timestamp) < 48 * 3600 * 1000) {
+        if (isValidToken(parsed.token)) {
+          return parsed;
+        }
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Elimina la invitación pendiente de almacenamiento.
+   */
+  function clearPendingReferral(storageObj) {
+    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!storage) return;
+    try {
+      storage.removeItem(PENDING_REFERRAL_KEY);
+    } catch (e) {}
+  }
+
+  /**
+   * Analiza una URL para comprobar si es una ruta válida (/negocio/ID, /sorteos/ID, etc.) con ref válido.
+   * Extrae businessId o promoId, el token de referido y los parámetros de búsqueda.
    */
   function parseWebUrl(urlInput) {
     const res = {
       valid: false,
       businessId: null,
+      promoId: null,
+      targetType: null,
       referralToken: null,
       path: null,
       searchParams: null,
@@ -121,13 +181,25 @@
       }
 
       const pathname = u.pathname || '';
-      // Reconocer únicamente /negocio/BUSINESS_ID o /negocio/BUSINESS_ID/
-      const match = pathname.match(/^\/negocio\/([^\/?#]+)\/?$/i);
-      if (!match || !match[1]) {
+      // 1. Reconocer /negocio/BUSINESS_ID
+      const matchBiz = pathname.match(/^\/negocio\/([^\/?#]+)\/?$/i);
+      // 2. Reconocer /sorteos/PROMO_ID o /sorteo/PROMO_ID
+      const matchSorteo = pathname.match(/^\/sorteos?\/([^\/?#]+)\/?$/i);
+      // 3. Reconocer /campana/SLUG o /campaña/SLUG
+      const matchCampana = pathname.match(/^\/(?:campana|campa%C3%B1a)\/([^\/?#]+)\/?$/i);
+
+      if (matchBiz && matchBiz[1]) {
+        res.targetType = 'negocio';
+        res.businessId = matchBiz[1];
+      } else if (matchSorteo && matchSorteo[1]) {
+        res.targetType = 'sorteos';
+        res.promoId = matchSorteo[1];
+      } else if (matchCampana && matchCampana[1]) {
+        res.targetType = 'campana';
+      } else {
         return res;
       }
 
-      const bizId = match[1];
       const params = new URLSearchParams(u.search);
       const rawRef = params.get('ref');
 
@@ -136,7 +208,6 @@
       }
 
       res.valid = true;
-      res.businessId = bizId;
       res.referralToken = rawRef.trim().toLowerCase();
       res.path = pathname.replace(/^\/+/, '');
       res.searchParams = params;
@@ -147,7 +218,7 @@
   }
 
   /**
-   * Construye la URL del custom scheme recienabierto://negocio/ID preservando parámetros
+   * Construye la URL del custom scheme recienabierto://... preservando parámetros
    * de la URL original, normalizando ref a minúsculas y sustituyendo/adjuntando 'rid'.
    */
   function buildCustomSchemeUrl(path, searchParams, requestId) {
@@ -165,8 +236,43 @@
       params.set('rid', requestId);
     }
     const queryString = params.toString();
-    const cleanPath = path.replace(/^\/+/, '');
+    const cleanPath = (path || '').replace(/^\/+/, '');
     return 'recienabierto://' + cleanPath + (queryString ? '?' + queryString : '');
+  }
+
+  /**
+   * Construye las URLs para las tiendas oficiales (Google Play y App Store).
+   * En Android incluye el parámetro &referrer= para habilitar en el futuro
+   * el Google Play Install Referrer API.
+   */
+  function buildStoreUrls(referralToken, requestId, businessId, promoId) {
+    let referrer = '';
+    if (referralToken) {
+      referrer = 'ref=' + encodeURIComponent(referralToken);
+      if (requestId) referrer += '&rid=' + encodeURIComponent(requestId);
+      if (businessId) referrer += '&biz=' + encodeURIComponent(businessId);
+      if (promoId) referrer += '&promo=' + encodeURIComponent(promoId);
+    }
+
+    const playWebBase = 'https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto';
+    const playIntentBase = 'intent://details?id=com.recienabierto.recienabierto';
+
+    const playWebUrl = referrer ? (playWebBase + '&referrer=' + encodeURIComponent(referrer)) : playWebBase;
+    const playIntentUrl = referrer
+      ? (playIntentBase + '&referrer=' + encodeURIComponent(referrer) + '#Intent;scheme=market;package=com.android.vending;end')
+      : (playIntentBase + '#Intent;scheme=market;package=com.android.vending;end');
+
+    return {
+      android: {
+        intentUrl: playIntentUrl,
+        webUrl: playWebUrl,
+        referrerParam: referrer
+      },
+      ios: {
+        appStoreUrl: 'itms-apps://apps.apple.com/app/id6766087032',
+        webUrl: 'https://apps.apple.com/es/app/recien-abierto/id6766087032'
+      }
+    };
   }
 
   /**
@@ -174,14 +280,14 @@
    * Devuelve siempre una promesa resuelta con false sin realizar peticiones de red.
    */
   function sendVisitRequest(referralToken, visitorKey, requestId, fetchFunc) {
-    // Registro web desactivado: 0 llamadas de red al endpoint
+    // Registro web desactivado: 0 llamadas de red al endpoint desde la web
     return Promise.resolve(false);
   }
 
   /**
    * Flujo principal de procesamiento y redirección a la app nativa.
-   * Construye el esquema recienabierto://negocio/ID?ref=...&rid=... y resuelve
-   * de forma inmediata para abrir la app sin registrar la visita desde la web.
+   * Construye el esquema recienabierto://... con ref y rid, persiste el estado en
+   * localStorage y resuelve de forma inmediata para permitir la apertura de la app.
    */
   function processAndRedirect(urlInput, options) {
     const opts = options || {};
@@ -231,7 +337,18 @@
     // 3. Construir URL nativa con el mismo request_id como rid y token en minúsculas
     const schemeUrl = buildCustomSchemeUrl(parsed.path, parsed.searchParams, requestId);
 
-    // 4. Registro web desactivado: resolver inmediatamente sin peticiones de red
+    // 4. Guardar invitación pendiente en localStorage para recuperación tras instalación
+    savePendingReferral(storage, {
+      token: parsed.referralToken,
+      businessId: parsed.businessId,
+      promoId: parsed.promoId,
+      targetType: parsed.targetType,
+      path: parsed.path,
+      schemeUrl: schemeUrl,
+      rawUrl: typeof urlInput === 'string' ? urlInput : (urlInput.href || '')
+    });
+
+    // 5. Registro web desactivado: resolver inmediatamente sin peticiones de red
     // La visita se registrará única y exclusivamente dentro de la APP al abrir la ficha
     return Promise.resolve({
       called: false,
@@ -243,13 +360,18 @@
 
   const exported = {
     STORAGE_KEY: STORAGE_KEY,
+    PENDING_REFERRAL_KEY: PENDING_REFERRAL_KEY,
     ENDPOINT_URL: ENDPOINT_URL,
     generateUuidV4: generateUuidV4,
     isValidUuid: isValidUuid,
     isValidToken: isValidToken,
     getVisitorKey: getVisitorKey,
+    savePendingReferral: savePendingReferral,
+    getPendingReferral: getPendingReferral,
+    clearPendingReferral: clearPendingReferral,
     parseWebUrl: parseWebUrl,
     buildCustomSchemeUrl: buildCustomSchemeUrl,
+    buildStoreUrls: buildStoreUrls,
     sendVisitRequest: sendVisitRequest,
     processAndRedirect: processAndRedirect,
   };

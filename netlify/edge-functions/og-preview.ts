@@ -182,7 +182,7 @@ export default async (req: Request, context: Context) => {
     }
 
     if (isSorteoSubpath && promoData.id) {
-      ogUrl = `https://www.recienabierto.com/sorteos/${promoData.id}`;
+      ogUrl = `https://www.recienabierto.com/sorteos/${promoData.id}${referralToken ? `?ref=${encodeURIComponent(referralToken)}` : ""}`;
     }
   }
 
