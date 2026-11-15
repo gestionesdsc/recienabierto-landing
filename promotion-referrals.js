@@ -73,11 +73,37 @@
   }
 
   /**
+   * Obtiene un almacenamiento seguro evitando SecurityError en navegadores
+   * con almacenamiento restringido (modo incógnito, WebViews de terceros).
+   */
+  function getSafeStorage(storageObj) {
+    if (storageObj) {
+      try {
+        const testKey = '__ra_storage_test__';
+        storageObj.setItem(testKey, '1');
+        storageObj.removeItem(testKey);
+        return storageObj;
+      } catch (e) {
+        return null;
+      }
+    }
+    try {
+      if (typeof window !== 'undefined' && 'localStorage' in window && window.localStorage !== null) {
+        const testKey = '__ra_storage_test__';
+        window.localStorage.setItem(testKey, '1');
+        window.localStorage.removeItem(testKey);
+        return window.localStorage;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /**
    * Recupera o genera un visitor_key anónimo y estable en localStorage.
    * Si localStorage falla o está bloqueado, devuelve un UUID efímero de manera segura.
    */
   function getVisitorKey(storageObj, generateIdFunc) {
-    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const storage = getSafeStorage(storageObj);
     const gen = generateIdFunc || generateUuidV4;
     if (storage) {
       try {
@@ -103,7 +129,7 @@
    * para recuperarlos si el usuario instala la app y regresa a la página.
    */
   function savePendingReferral(storageObj, data) {
-    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const storage = getSafeStorage(storageObj);
     if (!storage || !data || !data.token) return false;
     try {
       const payload = {
@@ -125,9 +151,10 @@
 
   /**
    * Recupera la invitación pendiente guardada en el navegador (vigencia máxima: 48 horas).
+   * Si se especifica un destino (target: { path, businessId, promoId } o string), solo se devuelve si coincide.
    */
-  function getPendingReferral(storageObj) {
-    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+  function getPendingReferral(storageObj, target) {
+    const storage = getSafeStorage(storageObj);
     if (!storage) return null;
     try {
       const raw = storage.getItem(PENDING_REFERRAL_KEY);
@@ -135,7 +162,21 @@
       const parsed = JSON.parse(raw);
       if (parsed && parsed.timestamp && (Date.now() - parsed.timestamp) < 48 * 3600 * 1000) {
         if (isValidToken(parsed.token)) {
-          return parsed;
+          // Si no se especifica target, se devuelve por compatibilidad
+          if (!target) return parsed;
+
+          // Si se especifica target, verificar coincidencia estricta de ruta o identificador
+          const targetPath = typeof target === 'string' ? target.replace(/^\/+/, '') : ((target && target.path) ? target.path.replace(/^\/+/, '') : null);
+          const targetBiz = (target && typeof target === 'object') ? target.businessId : null;
+          const targetPromo = (target && typeof target === 'object') ? target.promoId : null;
+
+          const pathMatches = Boolean(targetPath && parsed.path && (parsed.path === targetPath));
+          const bizMatches = Boolean(targetBiz && parsed.businessId && (parsed.businessId === targetBiz));
+          const promoMatches = Boolean(targetPromo && parsed.promoId && (parsed.promoId === targetPromo));
+
+          if (pathMatches || bizMatches || promoMatches) {
+            return parsed;
+          }
         }
       }
       return null;
@@ -145,10 +186,10 @@
   }
 
   /**
-   * Elimina la invitación pendiente de almacenamiento.
+   * Elimina la invitación pendiente de almacenamiento de forma segura.
    */
   function clearPendingReferral(storageObj) {
-    const storage = storageObj || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const storage = getSafeStorage(storageObj);
     if (!storage) return;
     try {
       storage.removeItem(PENDING_REFERRAL_KEY);
@@ -156,8 +197,8 @@
   }
 
   /**
-   * Analiza una URL para comprobar si es una ruta válida (/negocio/ID, /sorteos/ID, etc.) con ref válido.
-   * Extrae businessId o promoId, el token de referido y los parámetros de búsqueda.
+   * Analiza una URL para comprobar su ruta y verificar si contiene un token de referido.
+   * La ruta (path), parámetros y tipo de recurso se conservan SIEMPRE, exista o no ref.
    */
   function parseWebUrl(urlInput) {
     const res = {
@@ -181,6 +222,10 @@
       }
 
       const pathname = u.pathname || '';
+      const cleanPath = pathname.replace(/^\/+/, '');
+      res.path = cleanPath || null;
+      res.searchParams = new URLSearchParams(u.search);
+
       // 1. Reconocer /negocio/BUSINESS_ID
       const matchBiz = pathname.match(/^\/negocio\/([^\/?#]+)\/?$/i);
       // 2. Reconocer /sorteos/PROMO_ID o /sorteo/PROMO_ID
@@ -196,21 +241,15 @@
         res.promoId = matchSorteo[1];
       } else if (matchCampana && matchCampana[1]) {
         res.targetType = 'campana';
-      } else {
-        return res;
       }
 
-      const params = new URLSearchParams(u.search);
-      const rawRef = params.get('ref');
+      const rawRef = res.searchParams.get('ref');
 
-      if (!isValidToken(rawRef)) {
-        return res;
+      if (isValidToken(rawRef)) {
+        res.valid = true;
+        res.referralToken = rawRef.trim().toLowerCase();
       }
 
-      res.valid = true;
-      res.referralToken = rawRef.trim().toLowerCase();
-      res.path = pathname.replace(/^\/+/, '');
-      res.searchParams = params;
       return res;
     } catch (e) {
       return res;
@@ -291,11 +330,11 @@
    */
   function processAndRedirect(urlInput, options) {
     const opts = options || {};
-    const storage = opts.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    const storage = opts.storage || null;
     const generateId = opts.generateUuid || function () { return generateUuidV4(opts.crypto); };
 
     function getFallbackScheme() {
-      let path = 'negocio/default';
+      let path = '';
       if (typeof urlInput === 'string') {
         try {
           const u = new URL(urlInput, 'https://www.recienabierto.com');
@@ -304,16 +343,20 @@
       } else if (urlInput && typeof urlInput.pathname === 'string') {
         path = (urlInput.pathname || '').replace(/^\/+/, '') + (urlInput.search || '');
       }
-      return 'recienabierto://' + path;
+      return 'recienabierto://' + (path || 'negocio/default');
     }
 
     const parsed = parseWebUrl(urlInput);
 
-    // Si no tiene ref, es inválido, o la ruta no encaja, comportamiento original (sin rid, sin llamada)
+    // Si no tiene ref o el token es inválido, abrir ruta limpia original sin rid ni registro
     if (!parsed.valid) {
+      const cleanScheme = (parsed.path)
+        ? buildCustomSchemeUrl(parsed.path, parsed.searchParams, null)
+        : getFallbackScheme();
+
       return Promise.resolve({
         called: false,
-        schemeUrl: getFallbackScheme(),
+        schemeUrl: cleanScheme,
         requestId: null,
       });
     }
@@ -337,7 +380,7 @@
     // 3. Construir URL nativa con el mismo request_id como rid y token en minúsculas
     const schemeUrl = buildCustomSchemeUrl(parsed.path, parsed.searchParams, requestId);
 
-    // 4. Guardar invitación pendiente en localStorage para recuperación tras instalación
+    // 4. Guardar invitación pendiente en almacenamiento seguro para recuperación tras instalación
     savePendingReferral(storage, {
       token: parsed.referralToken,
       businessId: parsed.businessId,
@@ -362,6 +405,7 @@
     STORAGE_KEY: STORAGE_KEY,
     PENDING_REFERRAL_KEY: PENDING_REFERRAL_KEY,
     ENDPOINT_URL: ENDPOINT_URL,
+    getSafeStorage: getSafeStorage,
     generateUuidV4: generateUuidV4,
     isValidUuid: isValidUuid,
     isValidToken: isValidToken,

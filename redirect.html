@@ -329,7 +329,15 @@
       const btnCopyDesktop = document.getElementById("btn-copy-desktop");
       const toastCopyDesktop = document.getElementById("toast-copy-desktop");
 
-      // 1. Analizar URL de entrada o recuperar invitación pendiente en localStorage
+      // 0. Obtener almacenamiento seguro (evita excepciones en modo incógnito/WebView restringido)
+      const storage = (window.PromotionReferrals && window.PromotionReferrals.getSafeStorage)
+        ? window.PromotionReferrals.getSafeStorage()
+        : null;
+
+      // 1. Conservar SIEMPRE la ruta actual de la URL (NUNCA perder la ruta original)
+      const currentPathname = (window.location.pathname || '').replace(/^\/+/, '');
+      const currentSearch = window.location.search || '';
+
       let parsed = null;
       if (window.PromotionReferrals && window.PromotionReferrals.parseWebUrl) {
         parsed = window.PromotionReferrals.parseWebUrl(window.location);
@@ -337,60 +345,110 @@
 
       // Procesar mediante PromotionReferrals.processAndRedirect para compatibilidad con suite de validación
       if (window.PromotionReferrals && window.PromotionReferrals.processAndRedirect) {
-        window.PromotionReferrals.processAndRedirect(window.location);
+        window.PromotionReferrals.processAndRedirect(window.location, { storage: storage });
       }
 
-      // Si no viene ref en la URL, intentar rescatar invitación pendiente guardada en este navegador
+      // Identificadores de la página actual
+      const currentBizId = (parsed && parsed.businessId) ? parsed.businessId : null;
+      const currentPromoId = (parsed && parsed.promoId) ? parsed.promoId : null;
+      // La ruta activa es SIEMPRE la ruta actual de la URL
+      const activePath = currentPathname || (parsed && parsed.path ? parsed.path : 'negocio/default');
+
+      // 2. Recuperar invitación pendiente ÚNICAMENTE si coincide con el destino original
+      let activeToken = (parsed && parsed.valid) ? parsed.referralToken : null;
       let pendingSaved = null;
-      if ((!parsed || !parsed.valid) && window.PromotionReferrals && window.PromotionReferrals.getPendingReferral) {
-        pendingSaved = window.PromotionReferrals.getPendingReferral(localStorage);
+
+      if (!activeToken && window.PromotionReferrals && window.PromotionReferrals.getPendingReferral) {
+        const storedPending = window.PromotionReferrals.getPendingReferral(storage, {
+          path: activePath,
+          businessId: currentBizId,
+          promoId: currentPromoId
+        });
+        if (storedPending && storedPending.token) {
+          pendingSaved = storedPending;
+          activeToken = storedPending.token;
+        }
       }
 
-      const activeToken = (parsed && parsed.valid) ? parsed.referralToken : (pendingSaved ? pendingSaved.token : null);
-      const activeBizId = (parsed && parsed.valid) ? parsed.businessId : (pendingSaved ? pendingSaved.businessId : null);
-      const activePromoId = (parsed && parsed.valid) ? parsed.promoId : (pendingSaved ? pendingSaved.promoId : null);
-      const activePath = (parsed && parsed.valid) ? parsed.path : (pendingSaved ? pendingSaved.path : 'negocio/default');
+      const isReferralActive = Boolean(activeToken);
 
-      // 2. Generar requestId único y construir URL nativa
-      const requestId = (window.PromotionReferrals && window.PromotionReferrals.generateUuidV4)
+      // 3. Generar requestId único y construir URL nativa
+      const requestId = (isReferralActive && window.PromotionReferrals && window.PromotionReferrals.generateUuidV4)
         ? window.PromotionReferrals.generateUuidV4()
         : null;
 
-      let schemeUrl = 'recienabierto://' + (activePath || 'negocio/default');
+      let schemeUrl = 'recienabierto://' + activePath;
       if (window.PromotionReferrals && window.PromotionReferrals.buildCustomSchemeUrl) {
-        const searchParams = parsed && parsed.searchParams ? parsed.searchParams : new URLSearchParams(window.location.search);
+        const searchParams = new URLSearchParams(currentSearch);
         if (activeToken) searchParams.set('ref', activeToken);
         schemeUrl = window.PromotionReferrals.buildCustomSchemeUrl(activePath, searchParams, requestId);
       }
 
-      // Guardar en localStorage para retorno seguro
+      // Guardar en almacenamiento seguro solo si hay referido activo
       if (activeToken && window.PromotionReferrals && window.PromotionReferrals.savePendingReferral) {
-        window.PromotionReferrals.savePendingReferral(localStorage, {
+        window.PromotionReferrals.savePendingReferral(storage, {
           token: activeToken,
-          businessId: activeBizId,
-          promoId: activePromoId,
+          businessId: currentBizId,
+          promoId: currentPromoId,
           path: activePath,
           schemeUrl: schemeUrl,
           rawUrl: window.location.href
         });
       }
 
-      // 3. Configurar enlaces de tiendas
+      // 4. Configurar enlaces a tiendas oficiales (Google Play y App Store)
       const storeUrls = (window.PromotionReferrals && window.PromotionReferrals.buildStoreUrls)
-        ? window.PromotionReferrals.buildStoreUrls(activeToken, requestId, activeBizId, activePromoId)
+        ? window.PromotionReferrals.buildStoreUrls(activeToken, requestId, currentBizId, currentPromoId)
         : null;
 
       if (isAndroid) {
         btnDownload.textContent = "DESCARGAR EN GOOGLE PLAY";
-        btnDownload.href = storeUrls ? storeUrls.android.intentUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
+        btnDownload.href = storeUrls ? storeUrls.android.webUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
       } else if (isIOS) {
         btnDownload.textContent = "DESCARGAR EN APP STORE";
-        btnDownload.href = storeUrls ? storeUrls.ios.appStoreUrl : "https://apps.apple.com/es/app/recien-abierto/id6766087032";
+        btnDownload.href = storeUrls ? storeUrls.ios.webUrl : "https://apps.apple.com/es/app/recien-abierto/id6766087032";
+      } else {
+        btnDownload.textContent = "DESCARGAR RECIÉN ABIERTO";
+        btnDownload.href = storeUrls ? storeUrls.android.webUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
       }
+      btnDownload.target = "_blank";
+      btnDownload.rel = "noopener noreferrer";
 
       btnOpenApp.href = schemeUrl;
 
-      // Acción manual al pulsar "Ya tengo la app · Entrar al sorteo"
+      // Adaptar textos si es un enlace normal de negocio o si es una invitación a sorteo
+      if (!isReferralActive) {
+        const badgeEl = actionCardEl.querySelector('.badge-invite');
+        if (badgeEl) badgeEl.textContent = '📍 RECIÉN ABIERTO';
+        const titleEl = actionCardEl.querySelector('.app-title');
+        if (titleEl) titleEl.textContent = 'Descubre este negocio';
+        const subtitleEl = actionCardEl.querySelector('.app-subtitle');
+        if (subtitleEl) subtitleEl.textContent = 'Para consultar la carta, eventos y novedades de este local entra desde la app de Recién Abierto.';
+        
+        const stepsBox = actionCardEl.querySelector('.steps-box');
+        if (stepsBox) {
+          stepsBox.innerHTML = `
+            <div class="step-row">
+              <span class="step-badge">1</span>
+              <span>Instala la app gratis si aún no la tienes.</span>
+            </div>
+            <div class="step-row">
+              <span class="step-badge">2</span>
+              <span>Abre este negocio en la aplicación.</span>
+            </div>
+          `;
+        }
+        btnOpenApp.innerHTML = "<span>Ya tengo la app · Abrir en la app</span> <span style='margin-left:6px;'>→</span>";
+
+        const desktopBadge = desktopCardEl.querySelector('.badge-invite');
+        if (desktopBadge) desktopBadge.textContent = '📍 RECIÉN ABIERTO';
+        const desktopTitle = desktopCardEl.querySelector('.app-title');
+        if (desktopTitle) desktopTitle.textContent = 'Abre este negocio desde tu móvil';
+        const desktopSubtitle = desktopCardEl.querySelector('.app-subtitle');
+        if (desktopSubtitle) desktopSubtitle.textContent = 'La información, carta y promociones de este local están disponibles en la aplicación oficial.';
+      }
+
+      // Acción manual al pulsar botón secundario
       btnOpenApp.addEventListener("click", function (e) {
         e.preventDefault();
         btnOpenApp.style.opacity = "0.75";
@@ -398,20 +456,10 @@
         window.location.href = schemeUrl;
         setTimeout(function () {
           btnOpenApp.style.opacity = "1";
-          btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
+          btnOpenApp.innerHTML = isReferralActive
+            ? "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>"
+            : "<span>Ya tengo la app · Abrir en la app</span> <span style='margin-left:6px;'>→</span>";
         }, 3000);
-      });
-
-      // Acción manual al pulsar descargar
-      btnDownload.addEventListener("click", function () {
-        // En Android, si el intent nativo no responde tras 2 segundos, fallback a web de Play Store sin recargar la landing
-        if (isAndroid && storeUrls) {
-          setTimeout(function () {
-            if (!document.hidden) {
-              window.open(storeUrls.android.webUrl, "_blank");
-            }
-          }, 2000);
-        }
       });
 
       // Copiar enlace al portapapeles
@@ -451,22 +499,17 @@
       setupCopyBtn(btnCopyLink, toastCopy);
       setupCopyBtn(btnCopyDesktop, toastCopyDesktop);
 
-      // 4. Lógica de presentación y transición sin trampa de blur:
+      // 5. Presentación y apertura temprana sin trampa de blur:
       if (isMobile) {
-        // Intento temprano de apertura si la app ya estuviera instalada
         try {
           window.location.replace(schemeUrl);
         } catch (e) {}
 
-        // Revelar la tarjeta de descarga e instrucciones tras breve margen (~400ms)
-        // No se cancela por evento blur para que siempre esté disponible al usuario que no tiene la app
-        // o que vuelve a la pestaña tras instalarla desde la tienda.
         setTimeout(function () {
           loadingEl.style.display = "none";
           actionCardEl.style.display = "block";
         }, 400);
       } else {
-        // Entorno escritorio: mostrar aviso y opción de copiar
         loadingEl.style.display = "none";
         desktopCardEl.style.display = "block";
       }
