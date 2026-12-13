@@ -1,6 +1,9 @@
 /negocio/*  /redirect.html  200
+/campa%C3%B1a/*  /campana/:splat  301!
+/campa%C3%B1a    /campana/        301!
+/campaña/*       /campana/:splat  301!
+/campaña         /campana/        301!
 /campana/*  /campana/index.html  200
-/campaña/*  /campana/index.html  200
 /sorteos/*  /sorteos/index.html  200
 /sorteos    /sorteos/index.html  200
 /sorteo/*   /sorteos/index.html  200

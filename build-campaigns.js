@@ -277,7 +277,7 @@ function renderCampaignHtml({
     <h1 class="app-title">${safeTitle}</h1>
     <p class="app-desc">${safeDesc}</p>
     <a id="btn-download-android" href="intent://details?id=com.recienabierto.recienabierto#Intent;scheme=market;package=com.android.vending;end" class="btn-download">DESCARGAR EN GOOGLE PLAY</a>
-    <a href="recienabierto://campana/${slug}" class="btn-open-app">¿Ya tienes la app? Abrir aquí</a>
+    <a id="btn-open-android" href="recienabierto://campana/${slug}" class="btn-open-app">¿Ya tienes la app? Abrir aquí</a>
     <p class="app-note">Instala la app para explorar todos los establecimientos y mapa exclusivo.</p>
   </div>
 
@@ -288,7 +288,7 @@ function renderCampaignHtml({
     <h1 class="app-title">${safeTitle}</h1>
     <p class="app-desc">${safeDesc}</p>
     <a id="btn-download-ios" href="itms-apps://apps.apple.com/app/id6766087032" class="btn-download">DESCARGAR EN APP STORE</a>
-    <a href="recienabierto://campana/${slug}" class="btn-open-app">¿Ya tienes la app? Abrir aquí</a>
+    <a id="btn-open-ios" href="recienabierto://campana/${slug}" class="btn-open-app">¿Ya tienes la app? Abrir aquí</a>
     <p class="app-note">Instala la app para explorar todos los establecimientos y mapa exclusivo.</p>
   </div>
 
@@ -310,6 +310,11 @@ function renderCampaignHtml({
       var pathWithQuery = window.location.pathname + window.location.search;
       var cleanPath = pathWithQuery.replace(/^\\//, '');
       var fallbackScheme = 'recienabierto://' + cleanPath;
+
+      var openBtnAndroid = document.getElementById('btn-open-android');
+      var openBtnIos = document.getElementById('btn-open-ios');
+      if (openBtnAndroid) openBtnAndroid.href = fallbackScheme;
+      if (openBtnIos) openBtnIos.href = fallbackScheme;
 
       var appNavigationAttempted = false;
       var hasLeftPage = false;
@@ -428,10 +433,10 @@ async function main() {
   // Fallback /campana/index.html
   const fallbackHtml = renderCampaignHtml({
     slug: 'default',
-    title: 'Planes y Campañas Gastronómicas',
-    description: 'Descubre los nuevos planes, rutas gastronómicas y aperturas en Recién Abierto.',
+    title: 'Planes y Campañas en tu ciudad',
+    description: 'Descubre rutas gastronómicas, eventos, fiestas y campañas activas en Recién Abierto.',
     imageUrl: CORPORATE_OG_IMAGE,
-    canonicalUrl: 'https://recienabierto.com/campana/',
+    canonicalUrl: 'https://www.recienabierto.com/campana/',
   });
   fs.writeFileSync(path.join(campanaDir, 'index.html'), fallbackHtml, 'utf8');
 
@@ -455,7 +460,7 @@ async function main() {
       title: camp.name,
       description,
       imageUrl,
-      canonicalUrl: `https://recienabierto.com/campana/${camp.slug}`,
+      canonicalUrl: `https://www.recienabierto.com/campana/${camp.slug}`,
     });
 
     fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8');

@@ -24,3 +24,13 @@
 [[edge_functions]]
   path = "/negocio/*"
   function = "og-preview"
+
+[[edge_functions]]
+  path = "/campana/*"
+  function = "campaign-og-preview"
+  cache = "manual"
+
+[[edge_functions]]
+  path = "/campana"
+  function = "campaign-og-preview"
+  cache = "manual"
