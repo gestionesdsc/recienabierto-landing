@@ -149,7 +149,7 @@ await test('T02: Campaña activa con ?src=share -> 200 OK directo, OG completo, 
   });
 
   assert.equal(res.status, 200);
-  assert.equal(res.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=180, stale-while-revalidate=60');
+  assert.equal(res.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=150, stale-while-revalidate=30');
   assert.equal(res.headers.get('Netlify-Vary'), 'header=Accept-Encoding');
   assert.equal(res.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
 
@@ -390,8 +390,9 @@ await test('T11: Error Supabase sin caché -> 503 no-store para WhatsApp/crawler
   );
   assert.equal(resWhatsApp.status, 503);
   assert.equal(resWhatsApp.headers.get('Retry-After'), '30');
-  assert.equal(resWhatsApp.headers.get('Cache-Control'), 'no-store');
+  assert.equal(resWhatsApp.headers.get('Cache-Control'), 'no-store, no-cache, must-revalidate');
   assert.equal(resWhatsApp.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
+  assert.equal(resWhatsApp.headers.get('Vary'), 'User-Agent');
 
   const resHuman = await handleCampaignRequest(
     new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026?src=share`, {
@@ -400,13 +401,14 @@ await test('T11: Error Supabase sin caché -> 503 no-store para WhatsApp/crawler
     { fetchImpl: failFetch, now: () => BASE_NOW, catalogStore: store }
   );
   assert.equal(resHuman.status, 200);
-  assert.equal(resHuman.headers.get('Cache-Control'), 'no-store');
+  assert.equal(resHuman.headers.get('Cache-Control'), 'no-store, no-cache, must-revalidate');
   assert.equal(resHuman.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
+  assert.equal(resHuman.headers.get('Vary'), 'User-Agent');
   const htmlHuman = await resHuman.text();
   assert.ok(htmlHuman.includes('recienabierto://campana/san-silvestres-castellon-2026'));
 });
 
-await test('T12: Error Supabase CON caché stale (<10 min) -> sirve campaña conocida sin degradación (max-age=60)', async () => {
+await test('T12: Error Supabase CON caché stale (<=4 min) -> sirve campaña conocida (max-age=30); >4 min rechaza stale', async () => {
   const store = new CampaignCatalogStore();
   await handleCampaignRequest(new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026`), {
     fetchImpl: mockCatalogFetch(SAMPLE_CAMPAIGNS),
@@ -414,7 +416,7 @@ await test('T12: Error Supabase CON caché stale (<10 min) -> sirve campaña con
     catalogStore: store,
   });
 
-  // 3 minutos después Supabase devuelve 500 -> sirve respaldo stale de forma segura
+  // 3 minutos después (<= 4 min) Supabase devuelve 500 -> sirve respaldo stale breve (30 s)
   const resStale = await handleCampaignRequest(
     new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026`, {
       headers: { 'User-Agent': 'WhatsApp/2.23.20.0' },
@@ -423,7 +425,17 @@ await test('T12: Error Supabase CON caché stale (<10 min) -> sirve campaña con
   );
   assert.equal(resStale.status, 200);
   assert.equal(resStale.headers.get('X-Campaign-OG-Source'), 'stale_fallback');
-  assert.equal(resStale.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=60');
+  assert.equal(resStale.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=30');
+
+  // 4 min 10 s después (> 4 min) con Supabase caído -> NO usa snapshot obsoleto (evita exponer desactivadas)
+  const resTooOld = await handleCampaignRequest(
+    new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026`, {
+      headers: { 'User-Agent': 'WhatsApp/2.23.20.0' },
+    }),
+    { fetchImpl: mockCatalogFetch([], { count: 0 }, 500), now: () => BASE_NOW + 250_000, catalogStore: store }
+  );
+  assert.equal(resTooOld.status, 503);
+  assert.equal(resTooOld.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
 });
 
 // 13. Raíz /campana/ y seguridad XSS

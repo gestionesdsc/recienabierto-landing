@@ -43,9 +43,9 @@ const CRAWLER_UA_REGEX =
   /(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Googlebot|Bingbot|Applebot|DuckDuckBot|YandexBot|Baiduspider|Meta-ExternalAgent)/i;
 
 // Parámetros de resiliencia y protección anti-abuso
-export const CATALOG_TTL_MS = 120_000; // 2 min TTL normal del catálogo en memoria
+export const CATALOG_TTL_MS = 90_000; // 90 s TTL normal del catálogo en memoria
 export const MISS_REFRESH_COOLDOWN_MS = 30_000; // Máx. 1 refresco por miss cada 30 s (máx. 2 req/min ante flood de slugs aleatorios)
-export const STALE_ON_ERROR_MAX_AGE_MS = 600_000; // 10 min de tolerancia en catálogo previo si Supabase cae
+export const STALE_ON_ERROR_MAX_AGE_MS = 240_000; // 4 min máx. de respaldo si Supabase cae (acota exposición de desactivaciones)
 export const SUPABASE_TIMEOUT_MS = 2_500; // Timeout estricto para no degradar latencia
 
 export interface CampaignRecord {
@@ -834,7 +834,7 @@ export async function handleCampaignRequest(
   });
 
   // 4. Error temporal de Supabase (sin respaldo válido en memoria):
-  //    - NUNCA cachear en CDN ni navegador (no-store).
+  //    - NUNCA cachear en CDN ni navegador ni proxies intermedios (no-store + Vary: User-Agent).
   //    - Rastreadores sociales -> 503 Retry-After (evita que WhatsApp cachee un fallback genérico).
   //    - Navegadores humanos -> 200 con fallback que conserva recienabierto://campana/<slug>.
   if (!lookup.ok) {
@@ -845,8 +845,10 @@ export async function handleCampaignRequest(
         headers: {
           "Content-Type": "text/plain; charset=UTF-8",
           "Retry-After": "30",
-          "Cache-Control": "no-store",
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+          "Pragma": "no-cache",
           "Netlify-CDN-Cache-Control": "no-store",
+          "Vary": "User-Agent",
           "X-Campaign-OG-Source": "supabase_error_crawler_503",
         },
       });
@@ -868,8 +870,10 @@ export async function handleCampaignRequest(
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=UTF-8",
-        "Cache-Control": "no-store",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Pragma": "no-cache",
         "Netlify-CDN-Cache-Control": "no-store",
+        "Vary": "User-Agent",
         "X-Robots-Tag": "noindex, nofollow",
         "X-Campaign-OG-Source": "supabase_error_browser_fallback",
       },
@@ -983,11 +987,11 @@ export async function handleCampaignRequest(
     badgeText: "Campaña especial",
   });
 
-  // Si vino del respaldo stale por microcorte de Supabase, usar caché CDN más breve (60 s)
+  // Si vino del respaldo stale por microcorte de Supabase, usar caché CDN muy breve (30 s)
   const cdnCacheHeader =
     lookup.source === "stale_fallback"
-      ? "public, max-age=60"
-      : "public, max-age=180, stale-while-revalidate=60";
+      ? "public, max-age=30"
+      : "public, max-age=150, stale-while-revalidate=30";
 
   return new Response(html, {
     status: 200,
