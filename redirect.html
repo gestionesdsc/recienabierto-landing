@@ -294,9 +294,9 @@
   <main id="action-card" class="card" style="display: none;" aria-live="polite">
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
     <div class="badge-invite">🎁 INVITACIÓN AL SORTEO</div>
-    <h1 class="app-title">Ayuda a tu contacto en el sorteo</h1>
+    <h1 class="app-title">Ayuda a quien te ha invitado</h1>
     <div id="action-prompt" class="app-message-box">
-      Puedes confirmar tu visita ahora mismo sin registrarte ni instalar nada, o abrir Recién Abierto si también quieres participar.
+      Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.
     </div>
 
     <div id="inapp-hint" class="inapp-hint"></div>
@@ -304,7 +304,7 @@
 
     <!-- Acción protegida sin instalar ni registrarse -->
     <button type="button" id="btn-confirm-visit" class="btn-confirm">
-      ✓ CONFIRMAR MI VISITA SIN INSTALAR
+      Regalar una participación extra
     </button>
 
     <!-- Acción manual: abrir si ya tiene la app -->
@@ -330,13 +330,13 @@
   <div id="desktop-state" class="card" style="display: none;" aria-live="polite">
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
     <div class="badge-invite">🎁 SORTEO EN RECIÉN ABIERTO</div>
-    <h1 class="app-title">Confirma tu visita al sorteo</h1>
-    <p class="app-subtitle" style="margin-bottom:14px;">No necesitas registrarte ni instalar nada para que tu visita cuente para tu contacto.</p>
+    <h1 class="app-title">Ayuda a quien te ha invitado</h1>
+    <p id="desktop-prompt" class="app-subtitle" style="margin-bottom:14px;">Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.</p>
 
     <div id="visit-status-desktop" class="visit-status-box"></div>
 
     <button type="button" id="btn-confirm-desktop" class="btn-confirm">
-      ✓ CONFIRMAR MI VISITA AHORA
+      Regalar una participación extra
     </button>
 
     <div class="app-message-box" style="margin-bottom:16px;">
@@ -465,34 +465,96 @@
       btnDownload.rel = "noopener noreferrer";
       btnOpenApp.href = schemeUrl;
 
-      if (isReferralActive) {
+      // Leer mecánica configurada del sorteo (inyectada por og-preview sin modificar Supabase)
+      function readMetaContent(name) {
+        const el = document.querySelector('meta[name="' + name + '"]');
+        return el ? (el.getAttribute('content') || '').trim() : null;
+      }
+
+      const metaReferralEnabled = readMetaContent('ra:referral-mode-enabled');
+      const metaVisitsPerEntryRaw = readMetaContent('ra:referral-visits-per-entry');
+      const parsedVisitsPerEntry = metaVisitsPerEntryRaw ? parseInt(metaVisitsPerEntryRaw, 10) : 1;
+      const visitsPerEntry = (Number.isFinite(parsedVisitsPerEntry) && parsedVisitsPerEntry > 0)
+        ? parsedVisitsPerEntry
+        : 1;
+      const referralModeConfigured = metaReferralEnabled !== 'false';
+      const isSingleVisitReward = visitsPerEntry === 1;
+
+      const copy = isSingleVisitReward
+        ? {
+            title: 'Ayuda a quien te ha invitado',
+            description: 'Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.',
+            buttonLabel: 'Regalar una participación extra',
+            pendingLabel: 'Regalando participación...',
+            confirmedButtonLabel: '✓ PARTICIPACIÓN REGALADA',
+            confirmedMessage: '¡Participación regalada! Tu visita ya ha contado para quien te ha invitado, sin necesidad de registrarte ni descargar la app.',
+            alreadyConfirmedMobile: 'Ya has regalado tu participación extra con este enlace. Si también quieres participar tú, abre o descarga Recién Abierto.',
+            alreadyConfirmedDesktop: 'Ya has regalado tu participación extra con este enlace.',
+            duplicateButtonLabel: '✓ YA HAS PARTICIPADO',
+            duplicateMessage: 'Tu visita a este enlace ya había contado anteriormente.'
+          }
+        : {
+            title: 'Ayuda a quien te ha invitado',
+            description: 'Con tu visita le acercas a conseguir una participación extra en el sorteo (necesita ' + visitsPerEntry + ' visitas). No necesitas registrarte ni descargar la app.',
+            buttonLabel: 'Sumar mi visita al sorteo',
+            pendingLabel: 'Sumando visita...',
+            confirmedButtonLabel: '✓ VISITA SUMADA',
+            confirmedMessage: '¡Visita sumada! Has acercado a quien te ha invitado a su próxima participación en el sorteo, sin necesidad de registrarte ni descargar la app.',
+            alreadyConfirmedMobile: 'Tu visita ya está sumada en este enlace. Si también quieres participar tú, abre o descarga Recién Abierto.',
+            alreadyConfirmedDesktop: 'Tu visita ya está sumada en este enlace.',
+            duplicateButtonLabel: '✓ VISITA YA SUMADA',
+            duplicateMessage: 'Tu visita a este enlace ya había quedado sumada anteriormente.'
+          };
+
+      const canConfirmWebVisit = isReferralActive && referralModeConfigured;
+
+      if (canConfirmWebVisit) {
+        const mobileTitleEl = actionCardEl.querySelector('.app-title');
+        const mobilePromptEl = document.getElementById('action-prompt');
+        const desktopTitleEl = desktopCardEl.querySelector('.app-title');
+        const desktopPromptEl = document.getElementById('desktop-prompt');
+
+        if (mobileTitleEl) mobileTitleEl.textContent = copy.title;
+        if (mobilePromptEl) mobilePromptEl.textContent = copy.description;
+        if (desktopTitleEl) desktopTitleEl.textContent = copy.title;
+        if (desktopPromptEl) desktopPromptEl.textContent = copy.description;
+
+        btnConfirmVisit.textContent = copy.buttonLabel;
+        btnConfirmDesktop.textContent = copy.buttonLabel;
         btnConfirmVisit.style.display = 'flex';
         btnConfirmDesktop.style.display = 'flex';
         btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
 
         if (alreadyConfirmedInWeb) {
           btnConfirmVisit.disabled = true;
-          btnConfirmVisit.textContent = '✓ VISITA CONFIRMADA';
+          btnConfirmVisit.textContent = copy.confirmedButtonLabel;
           btnConfirmDesktop.disabled = true;
-          btnConfirmDesktop.textContent = '✓ VISITA CONFIRMADA';
-          showVisitStatus(
-            visitStatusMobile,
-            'success',
-            'Tu visita a este enlace ya está confirmada. Si también quieres participar tú, abre o descarga Recién Abierto.'
-          );
-          showVisitStatus(
-            visitStatusDesktop,
-            'success',
-            'Tu visita a este enlace ya está confirmada.'
-          );
+          btnConfirmDesktop.textContent = copy.confirmedButtonLabel;
+          showVisitStatus(visitStatusMobile, 'success', copy.alreadyConfirmedMobile);
+          showVisitStatus(visitStatusDesktop, 'success', copy.alreadyConfirmedDesktop);
         }
 
         if (inAppBrowser && inAppHintEl) {
           const appName = inAppBrowser === 'instagram'
             ? 'Instagram'
             : (inAppBrowser === 'whatsapp' ? 'WhatsApp' : 'esta aplicación');
-          inAppHintEl.textContent = 'Has abierto este enlace desde ' + appName + '. Pulsa el botón verde para confirmar tu visita al instante o «Abrir en la app» si ya tienes Recién Abierto.';
+          inAppHintEl.textContent = 'Has abierto este enlace desde ' + appName + '. Pulsa «' + copy.buttonLabel + '» o «Ya tengo la app · Entrar al sorteo» si ya usas Recién Abierto.';
           inAppHintEl.style.display = 'block';
+        }
+      } else if (isReferralActive && !referralModeConfigured) {
+        const titleEl = actionCardEl.querySelector('.app-title');
+        if (titleEl) titleEl.textContent = 'Descubre este sorteo en Recién Abierto';
+        const promptEl = document.getElementById('action-prompt');
+        if (promptEl) {
+          promptEl.textContent = 'Este sorteo se gestiona directamente dentro de la aplicación oficial de Recién Abierto. Descárgala gratis o ábrela si ya la tienes instalada.';
+        }
+        btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
+
+        const desktopTitle = desktopCardEl.querySelector('.app-title');
+        if (desktopTitle) desktopTitle.textContent = 'Descubre este sorteo en tu móvil';
+        const desktopPrompt = document.getElementById('desktop-prompt');
+        if (desktopPrompt) {
+          desktopPrompt.textContent = 'Este sorteo se gestiona directamente dentro de la aplicación oficial de Recién Abierto.';
         }
       } else {
         const badgeEl = actionCardEl.querySelector('.badge-invite');
@@ -521,12 +583,12 @@
       }
 
       function triggerProtectedConfirmation(buttonEl, statusEl, keepaliveMode) {
-        if (!isReferralActive || !visitorKey || !requestId || !PR || !PR.confirmProtectedWebVisit) {
+        if (!canConfirmWebVisit || !visitorKey || !requestId || !PR || !PR.confirmProtectedWebVisit) {
           return Promise.resolve(null);
         }
         if (buttonEl) {
           buttonEl.disabled = true;
-          buttonEl.textContent = 'Confirmando visita...';
+          buttonEl.textContent = copy.pendingLabel;
         }
         const challengeReady = prefetchedChallengePromise
           ? prefetchedChallengePromise
@@ -556,31 +618,27 @@
                 rawUrl: window.location.href
               });
             }
-            if (buttonEl) buttonEl.textContent = '✓ VISITA CONFIRMADA';
-            showVisitStatus(
-              statusEl,
-              'success',
-              '¡Visita confirmada! Ya ha contado para tu contacto sin necesidad de registrarte ni instalar la app.'
-            );
+            if (buttonEl) buttonEl.textContent = copy.confirmedButtonLabel;
+            showVisitStatus(statusEl, 'success', copy.confirmedMessage);
           } else if (result.rejectionReason === 'duplicate_visitor' || result.rejectionReason === 'duplicate_visitor_user') {
             alreadyConfirmedInWeb = true;
-            if (buttonEl) buttonEl.textContent = '✓ VISITA YA REGISTRADA';
-            showVisitStatus(statusEl, 'info', 'Tu visita a este enlace ya había quedado registrada anteriormente.');
+            if (buttonEl) buttonEl.textContent = copy.duplicateButtonLabel;
+            showVisitStatus(statusEl, 'info', copy.duplicateMessage);
           } else if (result.rejectionReason === 'self_visit_user' || result.rejectionReason === 'self_visit_installation') {
             if (buttonEl) buttonEl.textContent = 'ENLACE PROPIO';
             showVisitStatus(statusEl, 'info', 'Este es tu propio enlace de sorteo. Compártelo con otras personas para sumar participaciones.');
           } else if (result.rejectionReason === 'daily_entries_limit_reached' || result.rejectionReason === 'max_entries_total_reached') {
             if (buttonEl) buttonEl.textContent = 'LÍMITE ALCANZADO';
-            showVisitStatus(statusEl, 'info', 'Tu contacto ya ha alcanzado el límite de participaciones disponible en este momento.');
+            showVisitStatus(statusEl, 'info', 'Quien te ha invitado ya ha alcanzado el límite de participaciones disponible en este momento.');
           } else if (result.rejectionReason === 'promotion_inactive') {
             if (buttonEl) buttonEl.textContent = 'SORTEO FINALIZADO';
             showVisitStatus(statusEl, 'info', 'Este sorteo ya no se encuentra activo.');
           } else {
             if (buttonEl) {
               buttonEl.disabled = false;
-              buttonEl.textContent = 'Reintentar confirmación';
+              buttonEl.textContent = copy.buttonLabel;
             }
-            showVisitStatus(statusEl, 'info', 'No se pudo confirmar la visita en este instante. Comprueba tu conexión o pulsa de nuevo.');
+            showVisitStatus(statusEl, 'info', 'No se pudo completar en este instante. Comprueba tu conexión o pulsa de nuevo.');
           }
           return result;
         });
@@ -605,7 +663,7 @@
       if (btnDownload) {
         btnDownload.addEventListener("click", function (e) {
           if (e && e.isTrusted === false) return;
-          if (isReferralActive) {
+          if (canConfirmWebVisit) {
             triggerProtectedConfirmation(btnConfirmVisit, visitStatusMobile, true);
           }
         });
