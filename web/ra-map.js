@@ -24,9 +24,186 @@
 
   let activeMaps = [];
   let modalMapInstance = null;
+  let lastUserPosition = null; // { lat, lng, accuracy, updatedAt } — independiente de la zona de búsqueda
 
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function showLocateFeedback(msg) {
+    if (typeof global.RAShowToast === 'function') {
+      global.RAShowToast(msg);
+      return;
+    }
+    const el = document.getElementById('toast');
+    if (el) {
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(global.__raToastTimer);
+      global.__raToastTimer = setTimeout(() => { el.style.display = 'none'; }, 3600);
+    }
+  }
+
+  function setKnownUserPosition(lat, lng, accuracy) {
+    const la = Number(lat);
+    const ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
+    lastUserPosition = {
+      lat: la,
+      lng: ln,
+      accuracy: Number.isFinite(Number(accuracy)) ? Number(accuracy) : 35,
+      updatedAt: Date.now(),
+    };
+  }
+
+  /**
+   * Botón flotante de geolocalización y recentrado del mapa.
+   * - Disponible en todos los mapas interactivos (general, campaña, ficha y recorrido ampliado).
+   * - Muestra la posición real del usuario (punto azul + halo de precisión) y recentra la vista.
+   * - NO modifica filtros, zona de búsqueda seleccionada ni recorridos activos.
+   * - Gestiona permisos denegados, timeout y navegadores sin geolocalización.
+   */
+  function addUserLocateControl(map, opts) {
+    const options = opts || {};
+    const userLocLayer = L.layerGroup().addTo(map);
+    let btnEl = null;
+    let isLocating = false;
+
+    const renderUserDot = (pos) => {
+      userLocLayer.clearLayers();
+      if (!pos || !Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) return;
+      const radiusMeters = Math.min(Math.max(pos.accuracy || 35, 18), 350);
+      L.circle([pos.lat, pos.lng], {
+        radius: radiusMeters,
+        color: '#2563eb',
+        weight: 1.2,
+        opacity: 0.45,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.14,
+        interactive: false,
+      }).addTo(userLocLayer);
+
+      const dotIcon = L.divIcon({
+        className: 'ra-user-loc-icon',
+        html: '<div class="ra-user-dot" aria-hidden="true"><span class="ra-user-pulse"></span></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
+      });
+      L.marker([pos.lat, pos.lng], {
+        icon: dotIcon,
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 1200,
+      }).addTo(userLocLayer);
+    };
+
+    if (lastUserPosition) {
+      renderUserDot(lastUserPosition);
+    }
+
+    const centerOnUser = (pos) => {
+      renderUserDot(pos);
+      if (typeof options.onBeforeRecenter === 'function') {
+        options.onBeforeRecenter();
+      }
+      const targetZoom = Math.max(map.getZoom(), options.locateZoom || 15);
+      const reducedMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) {
+        map.setView([pos.lat, pos.lng], targetZoom, { animate: false });
+      } else {
+        map.flyTo([pos.lat, pos.lng], targetZoom, { duration: 0.65 });
+      }
+      if (btnEl) {
+        btnEl.classList.remove('is-loading');
+        btnEl.classList.add('is-centered');
+      }
+    };
+
+    const handleLocateClick = () => {
+      if (isLocating) return;
+      if (!navigator.geolocation) {
+        showLocateFeedback('Tu navegador no admite geolocalización en este dispositivo.');
+        return;
+      }
+
+      isLocating = true;
+      if (btnEl) {
+        btnEl.classList.add('is-loading');
+        btnEl.setAttribute('aria-busy', 'true');
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (geoPos) => {
+          isLocating = false;
+          if (btnEl) btnEl.removeAttribute('aria-busy');
+          const pos = {
+            lat: geoPos.coords.latitude,
+            lng: geoPos.coords.longitude,
+            accuracy: geoPos.coords.accuracy || 35,
+            updatedAt: Date.now(),
+          };
+          lastUserPosition = pos;
+          centerOnUser(pos);
+          showLocateFeedback('Mapa centrado en tu ubicación actual');
+        },
+        (err) => {
+          isLocating = false;
+          if (btnEl) {
+            btnEl.classList.remove('is-loading');
+            btnEl.removeAttribute('aria-busy');
+          }
+          const code = err && typeof err.code === 'number' ? err.code : 0;
+          if (code === 1) {
+            showLocateFeedback('Permiso de ubicación denegado. Actívalo en tu navegador para centrar el mapa en tu posición.');
+          } else if (code === 3) {
+            showLocateFeedback('Tiempo de espera agotado al obtener tu ubicación. Pulsa de nuevo para reintentar.');
+          } else {
+            showLocateFeedback('No se pudo determinar tu ubicación actual. Comprueba el GPS e inténtalo de nuevo.');
+          }
+        },
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 15000 }
+      );
+    };
+
+    const LocateControl = L.Control.extend({
+      options: { position: 'bottomright' },
+      onAdd: function () {
+        const container = L.DomUtil.create('div', 'leaflet-control ra-locate-control');
+        const btn = L.DomUtil.create('button', 'ra-locate-btn', container);
+        btn.type = 'button';
+        btn.setAttribute('aria-label', 'Centrar mapa en mi ubicación actual');
+        btn.setAttribute('title', 'Centrar en mi ubicación actual');
+        btn.setAttribute('data-map-locate', 'true');
+        btn.innerHTML =
+          '<svg class="ra-locate-svg" viewBox="0 0 24 24" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="3.2"/>' +
+          '<circle cx="12" cy="12" r="7.5"/>' +
+          '<line x1="12" y1="1.8" x2="12" y2="4.5"/>' +
+          '<line x1="12" y1="19.5" x2="12" y2="22.2"/>' +
+          '<line x1="1.8" y1="12" x2="4.5" y2="12"/>' +
+          '<line x1="19.5" y1="12" x2="22.2" y2="12"/>' +
+          '</svg>';
+
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.disableScrollPropagation(container);
+        L.DomEvent.on(btn, 'click', (ev) => {
+          L.DomEvent.preventDefault(ev);
+          L.DomEvent.stopPropagation(ev);
+          handleLocateClick();
+        });
+
+        btnEl = btn;
+        return container;
+      },
+    });
+
+    new LocateControl().addTo(map);
+
+    map.on('dragstart', () => {
+      if (btnEl) btnEl.classList.remove('is-centered');
+    });
+
+    return { userLocLayer, renderUserDot, handleLocateClick };
   }
 
   function cleanupMaps() {
@@ -561,21 +738,30 @@
     updateAdaptiveZoomDensity();
     map.on('zoomend', updateAdaptiveZoomDensity);
 
-    if (opts.focalCoord) {
+    if (opts.focalCoord && opts.locMode === 'manual') {
       L.circleMarker([opts.focalCoord.lat, opts.focalCoord.lng], {
-        radius: 7, fillColor: '#2563eb', color: '#ffffff', weight: 2.5, fillOpacity: 1,
-      }).addTo(priorityLayer).bindPopup('<strong>Tu ubicación de referencia</strong>');
+        radius: 6.5, fillColor: '#0f8b8d', color: '#ffffff', weight: 2.5, fillOpacity: 0.95,
+      }).addTo(priorityLayer).bindPopup('<strong>Zona de búsqueda seleccionada</strong>');
     }
 
     if (opts.autoFit && bounds.length > 1) {
       map.fitBounds(bounds, { padding: [34, 34], maxZoom: 15 });
     }
 
+    let suppressMoveEndUntil = 0;
+    addUserLocateControl(map, {
+      locateZoom: 15,
+      onBeforeRecenter: () => {
+        suppressMoveEndUntil = Date.now() + 1200;
+      },
+    });
+
     if (typeof opts.onMoveEnd === 'function') {
       let ready = false;
       setTimeout(() => { ready = true; }, 650);
       map.on('moveend', () => {
         if (!ready) return;
+        if (Date.now() < suppressMoveEndUntil) return;
         opts.onMoveEnd(map.getBounds());
       });
     }
@@ -590,6 +776,7 @@
     // En la ficha individual del negocio mostrar SIEMPRE su marcador propio (marca o sector), nunca logo de campaña
     const icon = createAppMarkerIcon(biz, { selectedCampaign: null });
     L.marker([biz.lat, biz.lng], { icon }).addTo(map);
+    addUserLocateControl(map, { locateZoom: 15 });
     activeMaps.push(map);
     return map;
   }
@@ -617,6 +804,8 @@
       map.fitBounds(poly.getBounds(), { padding: [28, 28] });
     }
 
+    addUserLocateControl(map, { locateZoom: 15 });
+
     if (isModal) {
       if (modalMapInstance) { try { modalMapInstance.remove(); } catch (_) {} }
       modalMapInstance = map;
@@ -636,6 +825,7 @@
   global.RAMap = {
     MAPTILER_KEY,
     cleanupMaps,
+    setKnownUserPosition,
     createAppMarkerIcon,
     renderMainMap,
     renderMiniLocationMap,

@@ -203,8 +203,9 @@
     el.textContent = msg;
     el.style.display = 'block';
     clearTimeout(window.__raToastTimer);
-    window.__raToastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
+    window.__raToastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
   }
+  global.RAShowToast = toast;
 
   // =========================================================================
   // 1. PERSISTENCIA SEGURA DE UBICACIÓN (NUNCA ASUME GPS SIN PERMISO)
@@ -321,6 +322,9 @@
         STATE.locLabel = 'Cerca de ti';
         STATE.manualZoneSlug = '';
         STATE.focalCoord = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (MAP && typeof MAP.setKnownUserPosition === 'function') {
+          MAP.setKnownUserPosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        }
         STATE.mapBoundsFilter = null;
         saveLocationState();
         updateLocUI();
@@ -1953,6 +1957,7 @@
     const rendered = MAP.renderMainMap('mainLeafletMap', visibleAll, {
       today: cat.todayYmd,
       focalCoord: STATE.focalCoord,
+      locMode: STATE.locMode,
       radiusKm: STATE.mapRadiusKm,
       filter: activeFilterNorm,
       sectorActive: !!activeSector,
@@ -2021,7 +2026,14 @@
   // =========================================================================
   function renderCampaignPage(slug) {
     const cat = STATE.catalog;
-    const camp = slug ? cat.campaignsBySlug.get(slug) : cat.campaigns[0];
+    const normSlug = slug ? String(slug).trim().toLowerCase() : null;
+    if (normSlug === 'ventajas-recien-abierto') {
+      renderClubPage();
+      return;
+    }
+    const camp = normSlug
+      ? (cat.campaignsBySlug.get(normSlug) || cat.allCampaignsBySlug.get(normSlug))
+      : cat.campaigns[0];
     if (!camp) {
       renderNotFound('Campaña no disponible', 'Esta campaña ha finalizado o no se encuentra activa actualmente en Recién Abierto.');
       return;
@@ -2340,7 +2352,7 @@
     if ((m = clean.match(/^\/descubrir\/([^/]+)$/i))) return { name: 'descubrir', param: decodeURIComponent(m[1]) };
     if ((m = clean.match(/^\/municipio\/([^/]+)$/i))) return { name: 'municipio', param: decodeURIComponent(m[1]).toLowerCase() };
     if ((m = clean.match(/^\/negocio\/([^/]+)$/i))) return { name: 'negocio', param: decodeURIComponent(m[1]) };
-    if ((m = clean.match(/^\/campana(?:\/([^/]+))?$/i))) return { name: 'campana', param: m[1] ? decodeURIComponent(m[1]) : null };
+    if ((m = clean.match(/^\/(?:campana|campa%C3%B1a|campaña)(?:\/([^/]+))?$/i))) return { name: 'campana', param: m[1] ? decodeURIComponent(m[1]) : null };
     return { name: 'notfound' };
   }
 
