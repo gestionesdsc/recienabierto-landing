@@ -69,6 +69,8 @@ export interface CatalogSnapshot {
 
 export interface CampaignHandlerDeps {
   fetchImpl?: typeof fetch;
+  shellFetchImpl?: typeof fetch;
+  webAppShellHtml?: string | null;
   now?: () => number;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
@@ -397,6 +399,168 @@ export interface RenderCampaignPageOptions {
   isCorporateImage: boolean;
   canonicalUrl: string;
   badgeText?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+const SHELL_CACHE_TTL_MS = 300_000; // 5 min en memoria por instancia Edge
+let cachedWebAppShell: { html: string; fetchedAt: number } | null = null;
+
+export function resetWebAppShellCache(): void {
+  cachedWebAppShell = null;
+}
+
+async function getWebAppShellHtml(
+  url: URL,
+  deps: CampaignHandlerDeps,
+  nowMs: number,
+  timeoutMs: number
+): Promise<string | null> {
+  if (typeof deps.webAppShellHtml === "string") {
+    return deps.webAppShellHtml;
+  }
+  if (deps.webAppShellHtml === null) {
+    return null;
+  }
+  if (cachedWebAppShell && nowMs - cachedWebAppShell.fetchedAt < SHELL_CACHE_TTL_MS) {
+    return cachedWebAppShell.html;
+  }
+
+  const shellFetcher = deps.shellFetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await shellFetcher(`${url.origin}/index.html`, {
+      method: "GET",
+      headers: { Accept: "text/html" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return cachedWebAppShell?.html ?? null;
+    const html = await res.text();
+    if (html && html.includes('id="appRoot"')) {
+      cachedWebAppShell = { html, fetchedAt: nowMs };
+      return html;
+    }
+    return cachedWebAppShell?.html ?? null;
+  } catch {
+    return cachedWebAppShell?.html ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Inyecta los metadatos Open Graph dinámicos, canonical, robots, JSON-LD EventSeries
+ * y HTML semántico inicial dentro de la carcasa oficial de la Web App V2.1 (index.html),
+ * evitando la antigua pantalla puente de descarga en accesos directos, recargas y ?src=share.
+ */
+export function injectCampaignIntoWebAppShell(
+  baseHtml: string,
+  opts: RenderCampaignPageOptions
+): string {
+  const safeTitle = escapeHtml(opts.title);
+  const fullTitle = `${safeTitle} · Recién Abierto`;
+  const safeDesc = escapeHtml(opts.description);
+  const safeImage = escapeHtml(opts.imageUrl);
+  const safeUrl = escapeHtml(opts.canonicalUrl);
+  const safeBadge = escapeHtml(opts.badgeText || "Campaña especial");
+  const isIndexable = opts.mode === "active" || opts.mode === "root";
+  const robotsContent = isIndexable ? "index, follow" : "noindex, nofollow";
+
+  const imageMime = inferImageMimeType(opts.imageUrl);
+  const imageTypeMeta = imageMime
+    ? `\n  <meta property="og:image:type" content="${escapeHtml(imageMime)}">`
+    : "";
+  const imageDimsMeta = opts.isCorporateImage
+    ? `\n  <meta property="og:image:width" content="${CORPORATE_OG_WIDTH}">\n  <meta property="og:image:height" content="${CORPORATE_OG_HEIGHT}">`
+    : "";
+
+  const ogBlock = `
+  <!-- Open Graph / WhatsApp / Facebook / Telegram (dinámico) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Recién Abierto">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="${safeUrl}">
+  <meta property="og:title" content="${safeTitle}">
+  <meta property="og:description" content="${safeDesc}">
+  <meta property="og:image" content="${safeImage}">
+  <meta property="og:image:secure_url" content="${safeImage}">${imageTypeMeta}${imageDimsMeta}
+  <meta property="og:image:alt" content="${safeTitle}">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="${safeUrl}">
+  <meta name="twitter:title" content="${safeTitle}">
+  <meta name="twitter:description" content="${safeDesc}">
+  <meta name="twitter:image" content="${safeImage}">`;
+
+  let jsonLdTag = "";
+  if (opts.mode === "active" && opts.slug) {
+    const ld: Record<string, unknown> = {
+      "@context": "https://schema.org",
+      "@type": "EventSeries",
+      name: opts.title,
+      description: opts.description,
+      image: opts.imageUrl,
+      url: opts.canonicalUrl,
+    };
+    if (opts.startDate) ld.startDate = opts.startDate;
+    if (opts.endDate) ld.endDate = opts.endDate;
+    jsonLdTag = `\n  <script id="ra-jsonld" type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+  }
+
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${fullTitle}</title>`);
+  html = html.replace(
+    /<meta\s+name=["']description["'][^>]*>/i,
+    `<meta name="description" content="${safeDesc}">`
+  );
+  if (/<meta\s+name=["']robots["'][^>]*>/i.test(html)) {
+    html = html.replace(
+      /<meta\s+name=["']robots["'][^>]*>/i,
+      `<meta name="robots" content="${robotsContent}">`
+    );
+  } else {
+    html = html.replace(/<\/head>/i, `  <meta name="robots" content="${robotsContent}">\n</head>`);
+  }
+  if (/<link\s+rel=["']canonical["'][^>]*>/i.test(html)) {
+    html = html.replace(
+      /<link\s+rel=["']canonical["'][^>]*>/i,
+      `<link rel="canonical" href="${safeUrl}">`
+    );
+  } else {
+    html = html.replace(/<\/head>/i, `  <link rel="canonical" href="${safeUrl}">\n</head>`);
+  }
+
+  // Eliminar bloques OG/Twitter estáticos del shell para evitar duplicidades
+  html = html
+    .replace(/<meta\s+property=["']og:[^"']*["'][^>]*>\s*/gi, "")
+    .replace(/<meta\s+name=["']twitter:[^"']*["'][^>]*>\s*/gi, "");
+
+  html = html.replace(/<\/head>/i, `${ogBlock}${jsonLdTag}\n</head>`);
+
+  const initialMainHtml = `
+    <section class="section first">
+      <div class="container">
+        <article>
+          <span class="chip purple">${safeBadge}</span>
+          <h1 style="margin-top:8px;">${safeTitle}</h1>
+          <p class="section-sub" style="margin-top:6px;">${safeDesc}</p>
+          <p style="margin-top:14px; font-size:0.84rem;">
+            <a href="/eventos" class="link-more">Ver planes y eventos</a> ·
+            <a href="/explorar" class="link-more">Abrir mapa interactivo</a> ·
+            <a href="/" class="link-more">Volver al inicio</a>
+          </p>
+        </article>
+      </div>
+    </section>`;
+
+  html = html.replace(
+    /<main\s+id=["']appRoot["'][^>]*>[\s\S]*?<\/main>/i,
+    `<main id="appRoot">${initialMainHtml}</main>`
+  );
+
+  return html;
 }
 
 export function renderCampaignPageHtml(opts: RenderCampaignPageOptions): string {
@@ -771,9 +935,29 @@ export async function handleCampaignRequest(
   const store = deps.catalogStore ?? defaultCatalogStore;
   const timeoutMs = deps.timeoutMs ?? SUPABASE_TIMEOUT_MS;
 
-  // 1. Raíz /campana o /campana/ -> 200 OK escaparate general de campañas
+  // Preservar flujo especial de referidos si alguna URL de campaña llevara ?ref= o ?rid=
+  const hasReferralParam = url.searchParams.has("ref") || url.searchParams.has("rid");
+  const webAppShell = hasReferralParam
+    ? null
+    : await getWebAppShellHtml(url, deps, nowMs, timeoutMs);
+
+  const renderResponseHtml = (opts: RenderCampaignPageOptions): string =>
+    webAppShell ? injectCampaignIntoWebAppShell(webAppShell, opts) : renderCampaignPageHtml(opts);
+
+  const publicVaryHeader = "query=ref|rid,header=Accept-Encoding";
+  const applyReferralCachePolicy = (headers: Record<string, string>): Record<string, string> => {
+    if (!hasReferralParam) return headers;
+    return {
+      ...headers,
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
+      "Netlify-CDN-Cache-Control": "no-store",
+    };
+  };
+
+  // 1. Raíz /campana o /campana/ -> 200 OK escaparate general de campañas en la Web App V2.1
   if (parsed.isRoot) {
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "root",
       title: "Planes y Campañas en tu ciudad",
       description:
@@ -786,19 +970,19 @@ export async function handleCampaignRequest(
 
     return new Response(html, {
       status: 200,
-      headers: {
+      headers: applyReferralCachePolicy({
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "public, max-age=0, must-revalidate",
         "Netlify-CDN-Cache-Control": "public, max-age=300, stale-while-revalidate=600",
-        "Netlify-Vary": "header=Accept-Encoding",
-        "X-Campaign-OG-Source": "root",
-      },
+        "Netlify-Vary": publicVaryHeader,
+        "X-Campaign-OG-Source": webAppShell ? "root_webapp" : "root",
+      }),
     });
   }
 
   // 2. Slug con formato inválido (protección inmediata anti-abuso, 0 llamadas a Supabase)
   if (!parsed.validSlug || !parsed.slug) {
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "not_found",
       title: "Campaña no disponible",
       description:
@@ -811,14 +995,14 @@ export async function handleCampaignRequest(
 
     return new Response(html, {
       status: 404,
-      headers: {
+      headers: applyReferralCachePolicy({
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "public, max-age=0, must-revalidate",
         "Netlify-CDN-Cache-Control": "public, max-age=120",
-        "Netlify-Vary": "header=Accept-Encoding",
+        "Netlify-Vary": publicVaryHeader,
         "X-Robots-Tag": "noindex, nofollow",
         "X-Campaign-OG-Source": "invalid_slug",
-      },
+      }),
     });
   }
 
@@ -836,7 +1020,7 @@ export async function handleCampaignRequest(
   // 4. Error temporal de Supabase (sin respaldo válido en memoria):
   //    - NUNCA cachear en CDN ni navegador ni proxies intermedios (no-store + Vary: User-Agent).
   //    - Rastreadores sociales -> 503 Retry-After (evita que WhatsApp cachee un fallback genérico).
-  //    - Navegadores humanos -> 200 con fallback que conserva recienabierto://campana/<slug>.
+  //    - Navegadores humanos -> 200 con shell Web App V2.1 (carga directa en cliente) o fallback app.
   if (!lookup.ok) {
     const isCrawler = isSocialOrSearchCrawler(req.headers.get("user-agent"));
     if (isCrawler) {
@@ -854,12 +1038,12 @@ export async function handleCampaignRequest(
       });
     }
 
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "error_fallback",
       slug,
       title: "Campaña en Recién Abierto",
       description:
-        "Descubre los establecimientos participantes y novedades en la aplicación oficial de Recién Abierto.",
+        "Descubre los establecimientos participantes, el mapa interactivo y las novedades en Recién Abierto.",
       imageUrl: CORPORATE_OG_IMAGE,
       isCorporateImage: true,
       canonicalUrl: `${SITE_ORIGIN}/campana/${encodeURIComponent(slug)}`,
@@ -882,7 +1066,7 @@ export async function handleCampaignRequest(
 
   // 5. Campaña no encontrada (inexistente o desactivada en Supabase -> RLS la oculta)
   if (!lookup.campaign) {
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "not_found",
       slug,
       title: "Campaña no disponible",
@@ -896,14 +1080,14 @@ export async function handleCampaignRequest(
 
     return new Response(html, {
       status: 404,
-      headers: {
+      headers: applyReferralCachePolicy({
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "public, max-age=0, must-revalidate",
         "Netlify-CDN-Cache-Control": "public, max-age=60",
-        "Netlify-Vary": "header=Accept-Encoding",
+        "Netlify-Vary": publicVaryHeader,
         "X-Robots-Tag": "noindex, nofollow",
         "X-Campaign-OG-Source": "not_found",
-      },
+      }),
     });
   }
 
@@ -912,12 +1096,12 @@ export async function handleCampaignRequest(
 
   if (availability === "expired") {
     const expiredTitle = cleanDescription(lookup.campaign.name, 90) || "Campaña finalizada";
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "expired",
       slug,
       title: `${expiredTitle} · Finalizada`,
       description:
-        "Esta campaña ya ha concluido. Abre Recién Abierto para descubrir nuevas rutas, aperturas y eventos activos.",
+        "Esta campaña ya ha concluido. Explora nuevas rutas, aperturas y eventos activos en Recién Abierto.",
       imageUrl: CORPORATE_OG_IMAGE,
       isCorporateImage: true,
       canonicalUrl: `${SITE_ORIGIN}/campana/`,
@@ -926,19 +1110,19 @@ export async function handleCampaignRequest(
 
     return new Response(html, {
       status: 410,
-      headers: {
+      headers: applyReferralCachePolicy({
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "public, max-age=0, must-revalidate",
         "Netlify-CDN-Cache-Control": "public, max-age=300",
-        "Netlify-Vary": "header=Accept-Encoding",
+        "Netlify-Vary": publicVaryHeader,
         "X-Robots-Tag": "noindex, nofollow",
         "X-Campaign-OG-Source": "expired_410",
-      },
+      }),
     });
   }
 
   if (availability === "inactive") {
-    const html = renderCampaignPageHtml({
+    const html = renderResponseHtml({
       mode: "not_found",
       slug,
       title: "Campaña no disponible",
@@ -952,18 +1136,18 @@ export async function handleCampaignRequest(
 
     return new Response(html, {
       status: 404,
-      headers: {
+      headers: applyReferralCachePolicy({
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "public, max-age=0, must-revalidate",
         "Netlify-CDN-Cache-Control": "public, max-age=60",
-        "Netlify-Vary": "header=Accept-Encoding",
+        "Netlify-Vary": publicVaryHeader,
         "X-Robots-Tag": "noindex, nofollow",
         "X-Campaign-OG-Source": "inactive_404",
-      },
+      }),
     });
   }
 
-  // 7. Campaña activa y vigente -> 200 OK con Open Graph dinámico y caché CDN manual
+  // 7. Campaña activa y vigente -> 200 OK con Web App V2.1 + Open Graph dinámico + JSON-LD + caché CDN manual
   const camp = lookup.campaign;
   const resolvedImage = resolveSafeHttpsImage(camp.hero_image_url, camp.slug);
   const ogTitle = cleanDescription(camp.name, 110) || "Campaña en Recién Abierto";
@@ -976,7 +1160,7 @@ export async function handleCampaignRequest(
   );
   const canonicalUrl = `${SITE_ORIGIN}/campana/${encodeURIComponent(camp.slug)}`;
 
-  const html = renderCampaignPageHtml({
+  const html = renderResponseHtml({
     mode: "active",
     slug: camp.slug,
     title: ogTitle,
@@ -985,6 +1169,8 @@ export async function handleCampaignRequest(
     isCorporateImage: resolvedImage.isCorporateFallback,
     canonicalUrl,
     badgeText: "Campaña especial",
+    startDate: camp.start_date ?? null,
+    endDate: camp.end_date ?? null,
   });
 
   // Si vino del respaldo stale por microcorte de Supabase, usar caché CDN muy breve (30 s)
@@ -995,12 +1181,12 @@ export async function handleCampaignRequest(
 
   return new Response(html, {
     status: 200,
-    headers: {
+    headers: applyReferralCachePolicy({
       "Content-Type": "text/html; charset=UTF-8",
       "Cache-Control": "public, max-age=0, must-revalidate",
       "Netlify-CDN-Cache-Control": cdnCacheHeader,
-      "Netlify-Vary": "header=Accept-Encoding",
-      "X-Campaign-OG-Source": lookup.source,
-    },
+      "Netlify-Vary": publicVaryHeader,
+      "X-Campaign-OG-Source": webAppShell ? `${lookup.source}_webapp` : lookup.source,
+    }),
   });
 }
