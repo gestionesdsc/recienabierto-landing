@@ -219,6 +219,42 @@
     .footer-link:hover {
       color: var(--primary-hover);
     }
+
+    .qr-desktop-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      padding: 14px 16px;
+      margin-bottom: 24px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      text-align: left;
+    }
+
+    .qr-desktop-box img {
+      width: 84px;
+      height: 84px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+
+    .qr-desktop-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 3px;
+    }
+
+    .qr-desktop-desc {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      line-height: 1.4;
+      margin: 0;
+    }
   </style>
 </head>
 <body>
@@ -228,8 +264,16 @@
         <img class="logo" src="/logo-recien-abierto.png" alt="Recién Abierto Logo" />
       </div>
       
-      <h1 id="main-title">Descarga Recién Abierto</h1>
-      <p class="subtitle">Descubre negocios recién abiertos, próximas aperturas y eventos cerca de ti.</p>
+      <h1 id="main-title">Descarga Recién Abierto gratis</h1>
+      <p class="subtitle">Recibe avisos de nuevas aperturas, sigue negocios, participa en sorteos y acumula estrellas en el Club RA.</p>
+
+      <div class="qr-desktop-box">
+        <img src="/assets/qr-descargar-app.svg" alt="Código QR para descargar Recién Abierto en Android o iPhone" width="84" height="84" />
+        <div>
+          <div class="qr-desktop-title">Instálala desde tu móvil</div>
+          <p class="qr-desktop-desc">Escanea este código QR con la cámara de tu teléfono para abrir directamente Google Play o App Store.</p>
+        </div>
+      </div>
       
       <div class="button-group">
         <a id="btn-playstore" href="https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto" class="btn btn-playstore" target="_blank" rel="noopener noreferrer">

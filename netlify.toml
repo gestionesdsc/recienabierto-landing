@@ -23,7 +23,39 @@
 
 [[edge_functions]]
   path = "/negocio/*"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/negocio/*"
   function = "og-preview"
+
+[[edge_functions]]
+  path = "/nuevas-aperturas"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/proximas-aperturas"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/club"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/eventos"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/explorar"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/descubrir/*"
+  function = "web-seo-ssr"
+
+[[edge_functions]]
+  path = "/municipio/*"
+  function = "web-seo-ssr"
 
 [[edge_functions]]
   path = "/campana/*"

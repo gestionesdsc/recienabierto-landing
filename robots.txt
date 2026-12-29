@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /redirect.html
+Disallow: /index-v1-backup.html
+Disallow: /index-landing-v1-backup.html
+Disallow: /propuesta-a.html
+Disallow: /propuesta-a-v1.html
+Disallow: /propuesta-a-v2.html
+Disallow: /propuesta-a-v3.html
+Disallow: /propuesta-a-v4.html
+Disallow: /propuesta-a-v5.html
+Disallow: /propuesta-a-v6.html
+Disallow: /propuesta-b.html
+
+Sitemap: https://www.recienabierto.com/sitemap.xml

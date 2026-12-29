@@ -8,3 +8,11 @@
 /sorteos    /sorteos/index.html  200
 /sorteo/*   /sorteos/index.html  200
 /sorteo     /sorteos/index.html  200
+/nuevas-aperturas     /index.html  200
+/proximas-aperturas   /index.html  200
+/club                 /index.html  200
+/eventos              /index.html  200
+/explorar             /index.html  200
+/mapa                 /index.html  200
+/descubrir/*          /index.html  200
+/municipio/*          /index.html  200

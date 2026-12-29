@@ -93,11 +93,13 @@
       padding: 14px 20px;
     }
     .header-inner {
-      max-width: 1080px;
+      max-width: 1240px;
       margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
     .logo-link {
       display: flex;
@@ -110,10 +112,48 @@
       letter-spacing: -0.3px;
     }
     .logo-img {
-      width: 32px;
       height: 32px;
-      border-radius: 8px;
+      width: auto;
       object-fit: contain;
+    }
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .header-nav a {
+      text-decoration: none;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .header-nav a:hover {
+      background: #f1f5f9;
+      color: var(--navy);
+    }
+    .header-nav a.active {
+      background: var(--purple-tint);
+      color: var(--purple-dark);
+      font-weight: 700;
+    }
+    @media (max-width: 860px) {
+      .header-nav {
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-top: 6px;
+        border-top: 1px solid var(--border);
+      }
+      .header-nav a {
+        white-space: nowrap;
+        font-size: 12px;
+        padding: 5px 8px;
+      }
     }
     .header-cta {
       background-color: var(--teal);
@@ -603,14 +643,22 @@
   </style>
 </head>
 <body>
-  <!-- HEADER -->
+  <!-- HEADER INTEGRADO CON LA WEB APP -->
   <header class="header">
     <div class="header-inner">
-      <a href="/" class="logo-link">
-        <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="logo-img" onerror="this.style.display='none'">
-        <span>Recién Abierto</span>
+      <a href="/" class="logo-link" aria-label="Recién Abierto Inicio">
+        <img src="/assets/logo-recien-abierto-header.png" alt="Recién Abierto" class="logo-img" onerror="this.src='/logo-recien-abierto.png'">
       </a>
-      <a href="javascript:void(0)" onclick="openAppDirectly()" class="header-cta">Abrir App</a>
+      <nav class="header-nav" aria-label="Navegación principal">
+        <a href="/">Inicio</a>
+        <a href="/nuevas-aperturas">Nuevas aperturas</a>
+        <a href="/proximas-aperturas">Próximas aperturas</a>
+        <a href="/club">Club RA</a>
+        <a href="/eventos">Planes</a>
+        <a href="/explorar">Mapa</a>
+        <a href="/sorteos" class="active">Sorteos</a>
+      </nav>
+      <a href="/descargar" class="header-cta">Descargar app gratis</a>
     </div>
   </header>
 
@@ -704,18 +752,18 @@
         return pathMatch ? pathMatch[1].trim().toLowerCase() : null;
       }
 
-      // 1. Detección automática al cargar: Si el usuario viene con la app instalada
+      // 1. Detección automática al cargar: solo intentar apertura directa si llega con ?open=app o ?src=share,
+      //    sin destruir el historial del navegador (nunca usar location.replace).
       function checkAutoRedirect() {
         var targetPromoId = getTargetPromoId();
         var appUrl = 'recienabierto://sorteos' + (targetPromoId ? '/' + targetPromoId : '') + window.location.search;
 
         if (isAndroid || isIOS) {
-          // Intentar abrir app inmediatamente si se autoriza o procede de link directo o específico
           var hasTried = sessionStorage.getItem('ra_sorteos_redirect_attempted');
           var searchParams = new URLSearchParams(window.location.search);
-          if (!hasTried && (targetPromoId || searchParams.get('open') === 'app' || searchParams.has('src'))) {
+          if (!hasTried && (searchParams.get('open') === 'app' || searchParams.has('src'))) {
             sessionStorage.setItem('ra_sorteos_redirect_attempted', 'true');
-            window.location.replace(appUrl);
+            window.location.href = appUrl;
           }
         }
       }
@@ -1086,11 +1134,8 @@
           dlLink.href = 'https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto' + playStoreRef;
         }
 
-        // Intento directo si está en móvil
-        if (isAndroid || isIOS) {
-          window.location.replace(appSchemeUrl);
-        }
-
+        // Mostrar siempre el modal limpio sin reemplazar el historial del navegador;
+        // el botón "Ya tengo la app · Entrar al sorteo" lanza recienabierto:// directamente.
         modal.style.display = 'flex';
       };
 
@@ -1101,7 +1146,7 @@
       window.openAppDirectly = function() {
         var appUrl = 'recienabierto://sorteos' + window.location.search;
         if (isAndroid || isIOS) {
-          window.location.replace(appUrl);
+          window.location.href = appUrl;
           setTimeout(function() {
             if (!document.hidden) {
               if (isAndroid) {
