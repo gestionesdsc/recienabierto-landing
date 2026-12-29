@@ -122,6 +122,9 @@ const SAMPLE_CAMPAIGNS = [
   },
 ];
 
+const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const WEB_APP_SHELL = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+
 const BASE_NOW = new Date('2026-12-13T16:00:00Z').getTime(); // 13 dic 2026 17:00 Europe/Madrid
 
 console.log('=== SUITE LOCAL DE PRUEBAS: campaign-og-preview ===\n');
@@ -135,8 +138,8 @@ await test('T01: Rutas ajenas (/negocio/*, /sorteos/*, /) y assets estáticos se
   }
 });
 
-// 2. Campaña activa con ?src=share (enlace real de app móvil)
-await test('T02: Campaña activa con ?src=share -> 200 OK directo, OG completo, sin duplicados, caché CDN manual y Netlify-Vary', async () => {
+// 2. Campaña activa con ?src=share (enlace real de app móvil) -> Web App V2.1 + OG completo
+await test('T02: Campaña activa con ?src=share -> 200 OK Web App V2.1 (sin puente antiguo), OG completo, JSON-LD, caché CDN manual y Netlify-Vary', async () => {
   const store = new CampaignCatalogStore();
   const counter = { count: 0 };
   const req = new Request(`${SITE_ORIGIN}/campana/concurso-escaparates-navidad-castellon-2026?src=share&utm_source=whatsapp`, {
@@ -144,13 +147,14 @@ await test('T02: Campaña activa con ?src=share -> 200 OK directo, OG completo, 
   });
   const res = await handleCampaignRequest(req, {
     fetchImpl: mockCatalogFetch(SAMPLE_CAMPAIGNS, counter),
+    webAppShellHtml: WEB_APP_SHELL,
     now: () => BASE_NOW,
     catalogStore: store,
   });
 
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=150, stale-while-revalidate=30');
-  assert.equal(res.headers.get('Netlify-Vary'), 'header=Accept-Encoding');
+  assert.equal(res.headers.get('Netlify-Vary'), 'query=ref|rid,header=Accept-Encoding');
   assert.equal(res.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
 
   const html = await res.text();
@@ -164,10 +168,11 @@ await test('T02: Campaña activa con ?src=share -> 200 OK directo, OG completo, 
   assert.equal(getMetaContent(html, 'name', 'robots'), 'index, follow');
   // No debe inventar dimensiones 1200x630 si no es el fallback corporativo
   assert.equal(countMeta(html, 'property', 'og:image:width'), 0);
-  // Conservación de parámetros en JS cliente (window.location.search)
-  assert.match(html, /window\.location\.pathname \+ window\.location\.search/);
-  assert.match(html, /PromotionReferrals\.processAndRedirect/);
-  assert.ok(html.includes('recienabierto://campana/concurso-escaparates-navidad-castellon-2026'));
+  // Debe servir la Web App V2.1 (NO la antigua pantalla puente) con JSON-LD EventSeries
+  assert.ok(html.includes('id="appRoot"'), 'Debe servir la carcasa Web App V2.1');
+  assert.ok(html.includes('ra-app.js'), 'Debe cargar ra-app.js');
+  assert.ok(html.includes('"@type":"EventSeries"'), 'Debe incluir JSON-LD EventSeries');
+  assert.ok(!html.includes('id="desktop-state"'), 'No debe servir la antigua pantalla puente de descarga');
   assert.equal(counter.count, 1);
 });
 
@@ -233,11 +238,12 @@ await test('T05: Frontera de medianoche en Europe/Madrid (23:30 UTC = día sigui
   assert.equal(evaluateCampaignAvailability(camp, new Date('2026-12-13T23:30:00Z').getTime()), 'expired');
 });
 
-// 6. Campaña caducada -> 410 Gone (sin Soft 404)
-await test('T06: Campaña caducada (end_date < hoy Europe/Madrid) -> 410 Gone + noindex + tarjeta útil', async () => {
+// 6. Campaña caducada -> 410 Gone (sin Soft 404) dentro de Web App V2.1
+await test('T06: Campaña caducada (end_date < hoy Europe/Madrid) -> 410 Gone + noindex + Web App navegable', async () => {
   const store = new CampaignCatalogStore();
   const res = await handleCampaignRequest(new Request(`${SITE_ORIGIN}/campana/campana-caducada-ayer`), {
     fetchImpl: mockCatalogFetch(SAMPLE_CAMPAIGNS),
+    webAppShellHtml: WEB_APP_SHELL,
     now: () => BASE_NOW,
     catalogStore: store,
   });
@@ -246,8 +252,7 @@ await test('T06: Campaña caducada (end_date < hoy Europe/Madrid) -> 410 Gone + 
   const html = await res.text();
   assert.equal(getMetaContent(html, 'name', 'robots'), 'noindex, nofollow');
   assert.match(html, /Campaña finalizada/i);
-  assert.match(html, /DESCARGAR EN GOOGLE PLAY/);
-  assert.match(html, /DESCARGAR EN APP STORE/);
+  assert.ok(html.includes('id="appRoot"'));
 });
 
 // 7. Campaña inexistente y slugs inválidos -> 404 Not Found (sin Soft 404)
@@ -398,20 +403,21 @@ await test('T11: Error Supabase sin caché -> 503 no-store para WhatsApp/crawler
     new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026?src=share`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)' },
     }),
-    { fetchImpl: failFetch, now: () => BASE_NOW, catalogStore: store }
+    { fetchImpl: failFetch, webAppShellHtml: WEB_APP_SHELL, now: () => BASE_NOW, catalogStore: store }
   );
   assert.equal(resHuman.status, 200);
   assert.equal(resHuman.headers.get('Cache-Control'), 'no-store, no-cache, must-revalidate');
   assert.equal(resHuman.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
   assert.equal(resHuman.headers.get('Vary'), 'User-Agent');
   const htmlHuman = await resHuman.text();
-  assert.ok(htmlHuman.includes('recienabierto://campana/san-silvestres-castellon-2026'));
+  assert.ok(htmlHuman.includes('id="appRoot"'));
 });
 
 await test('T12: Error Supabase CON caché stale (<=4 min) -> sirve campaña conocida (max-age=30); >4 min rechaza stale', async () => {
   const store = new CampaignCatalogStore();
   await handleCampaignRequest(new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026`), {
     fetchImpl: mockCatalogFetch(SAMPLE_CAMPAIGNS),
+    webAppShellHtml: WEB_APP_SHELL,
     now: () => BASE_NOW,
     catalogStore: store,
   });
@@ -421,10 +427,10 @@ await test('T12: Error Supabase CON caché stale (<=4 min) -> sirve campaña con
     new Request(`${SITE_ORIGIN}/campana/san-silvestres-castellon-2026`, {
       headers: { 'User-Agent': 'WhatsApp/2.23.20.0' },
     }),
-    { fetchImpl: mockCatalogFetch([], { count: 0 }, 500), now: () => BASE_NOW + 180_000, catalogStore: store }
+    { fetchImpl: mockCatalogFetch([], { count: 0 }, 500), webAppShellHtml: WEB_APP_SHELL, now: () => BASE_NOW + 180_000, catalogStore: store }
   );
   assert.equal(resStale.status, 200);
-  assert.equal(resStale.headers.get('X-Campaign-OG-Source'), 'stale_fallback');
+  assert.equal(resStale.headers.get('X-Campaign-OG-Source'), 'stale_fallback_webapp');
   assert.equal(resStale.headers.get('Netlify-CDN-Cache-Control'), 'public, max-age=30');
 
   // 4 min 10 s después (> 4 min) con Supabase caído -> NO usa snapshot obsoleto (evita exponer desactivadas)
@@ -494,17 +500,15 @@ await test('T14: Integración REAL (solo lectura) contra Supabase en vivo para s
   assert.equal(resUnknown.status, 404);
 });
 
-// 15. Aislamiento total: verificar por git diff que ningún archivo protegido fue modificado
-await test('T15: Integridad de archivos protegidos (og-preview.ts, index.html, redirect.html, sorteos/, .well-known/)', async () => {
-  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-  const changed = execSync('git status --porcelain', { cwd: repoRoot, encoding: 'utf8' })
+// 15. Aislamiento total: verificar por git diff que ningún archivo protegido de referidos/sorteos fue modificado
+await test('T15: Integridad de archivos protegidos (og-preview.ts, redirect.html, promotion-referrals.js, sorteos/, .well-known/)', async () => {
+  const changed = execSync('git status --porcelain', { cwd: REPO_ROOT, encoding: 'utf8' })
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line) => line.slice(3).trim());
 
   const forbidden = [
     'netlify/edge-functions/og-preview.ts',
-    'index.html',
     'redirect.html',
     'promotion-referrals.js',
     'sorteos/index.html',
@@ -515,10 +519,28 @@ await test('T15: Integridad de archivos protegidos (og-preview.ts, index.html, r
     assert.ok(!changed.includes(f), `Archivo protegido modificado indebidamente: ${f}`);
   }
   // Verificar sintaxis de netlify.toml: todas las declaraciones [[edge_functions]] deben tener path string único
-  const toml = fs.readFileSync(path.join(repoRoot, 'netlify.toml'), 'utf8');
+  const toml = fs.readFileSync(path.join(REPO_ROOT, 'netlify.toml'), 'utf8');
   assert.ok(!/path\s*=\s*\[/i.test(toml), 'netlify.toml no debe usar arrays en path');
   assert.ok(toml.includes('function = "campaign-og-preview"'));
   assert.ok(toml.includes('cache = "manual"'));
+});
+
+// 16. Preservación de parámetros especiales de referido (?ref= / ?rid=) sin caché CDN
+await test('T16: Enlace de campaña con ?ref= o ?rid= conserva PromotionReferrals y responde no-store (sin mezcla CDN)', async () => {
+  const store = new CampaignCatalogStore();
+  const req = new Request(`${SITE_ORIGIN}/campana/concurso-escaparates-navidad-castellon-2026?ref=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`);
+  const res = await handleCampaignRequest(req, {
+    fetchImpl: mockCatalogFetch(SAMPLE_CAMPAIGNS),
+    webAppShellHtml: WEB_APP_SHELL,
+    now: () => BASE_NOW,
+    catalogStore: store,
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Netlify-CDN-Cache-Control'), 'no-store');
+  assert.equal(res.headers.get('Cache-Control'), 'no-store, no-cache, must-revalidate');
+  const html = await res.text();
+  assert.match(html, /PromotionReferrals\.processAndRedirect/);
+  assert.ok(html.includes('recienabierto://campana/concurso-escaparates-navidad-castellon-2026'));
 });
 
 console.log(`\n================================================`);
