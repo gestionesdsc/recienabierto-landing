@@ -1,23 +1,28 @@
 /**
  * promotion-referrals.js
- * Helper independiente y comprobable para gestionar la redirección de enlaces de referidos
- * desde la página intermedia (redirect.html) hacia la app nativa de Recién Abierto.
+ * Helper independiente y comprobable para gestionar enlaces de referidos desde la web
+ * (redirect.html) hacia la app nativa de Recién Abierto y confirmar visitas web protegidas.
  *
  * NOTA DE ARQUITECTURA:
- * El registro web de visitas de referidos está DESACTIVADO por diseño.
- * Una visita referral SOLO se contabiliza cuando el enlace llega y es procesado
- * dentro de la APP de Recién Abierto. La página web intermedia no envía peticiones
- * de registro a la Edge Function de referidos para proteger contra bots y rastreadores.
+ * - NO se registran visitas automáticamente al cargar la página (0 llamadas record_visit en load),
+ *   protegiendo contra bots y previsualizadores de enlaces (WhatsApp, Instagram, Facebook, Telegram).
+ * - Las visitas web legítimas se confirman ÚNICAMENTE tras interacción humana explícita
+ *   (botón "Confirmar mi visita sin instalar" o al pulsar "Descargar"), respaldadas por un
+ *   reto firmado de un solo uso emitido por servidor (issue_web_challenge) y un dwell mínimo.
+ * - Si el usuario confirma en web y además abre la app con el mismo enlace/rid, el mismo
+ *   request_id garantiza idempotencia estricta en servidor (nunca cuenta dos veces).
  */
 
 (function (global) {
   'use strict';
 
   const STORAGE_KEY = 'ra_referral_visitor_id_v1';
+  const COOKIE_KEY = 'ra_referral_visitor_id_v1';
   const PENDING_REFERRAL_KEY = 'ra_pending_referral_v1';
   const TOKEN_REGEX = /^[0-9a-f]{64}$/i;
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const ENDPOINT_URL = 'https://ioghcoouqehcpplhspyd.supabase.co/functions/v1/promotion-referrals';
+  const DEFAULT_MIN_DWELL_MS = 1100;
 
   /**
    * Genera un UUID v4 válido utilizando exclusivamente API criptográficas nativas.
@@ -73,6 +78,70 @@
   }
 
   /**
+   * Detecta si el cliente parece un bot o previsualizador automático.
+   * Permite explícitamente WebViews reales de Instagram, Facebook y WhatsApp.
+   */
+  function isLikelyBotClient(userAgent, navigatorObj) {
+    const nav = navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+    if (nav && nav.webdriver === true) {
+      return true;
+    }
+    const ua = typeof userAgent === 'string'
+      ? userAgent
+      : (nav && typeof nav.userAgent === 'string' ? nav.userAgent : '');
+    if (!ua || ua.trim().length < 12) {
+      return true;
+    }
+    const lower = ua.toLowerCase();
+    const botPatterns = [
+      'facebookexternalhit',
+      'facebot',
+      'meta-externalagent',
+      'telegrambot',
+      'twitterbot',
+      'linkedinbot',
+      'slackbot',
+      'discordbot',
+      'googlebot',
+      'bingbot',
+      'applebot',
+      'duckduckbot',
+      'headlesschrome',
+      'phantomjs',
+      'playwright',
+      'puppeteer',
+      'selenium',
+      'curl/',
+      'wget/',
+      'python-requests'
+    ];
+    for (let i = 0; i < botPatterns.length; i++) {
+      if (lower.indexOf(botPatterns[i]) !== -1) {
+        return true;
+      }
+    }
+    if (lower.indexOf('whatsapp') !== -1 && lower.indexOf('mozilla/5.0') === -1) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Detecta navegadores integrados habituales (Instagram, Facebook, WhatsApp, TikTok)
+   * donde la apertura automática de esquemas personalizados puede quedar bloqueada.
+   */
+  function detectInAppBrowser(userAgent) {
+    const ua = typeof userAgent === 'string'
+      ? userAgent
+      : (typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '');
+    if (/Instagram/i.test(ua)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook';
+    if (/WhatsApp/i.test(ua)) return 'whatsapp';
+    if (/TikTok|BytedanceWebview|musical_ly/i.test(ua)) return 'tiktok';
+    return null;
+  }
+
+  /**
    * Obtiene un almacenamiento seguro evitando SecurityError en navegadores
    * con almacenamiento restringido (modo incógnito, WebViews de terceros).
    */
@@ -99,29 +168,83 @@
   }
 
   /**
-   * Recupera o genera un visitor_key anónimo y estable en localStorage.
-   * Si localStorage falla o está bloqueado, devuelve un UUID efímero de manera segura.
+   * Lee visitor_key desde cookie first-party como respaldo estable ante borrados parciales.
    */
-  function getVisitorKey(storageObj, generateIdFunc) {
+  function readCookieVisitorKey(documentObj) {
+    const doc = documentObj || (typeof document !== 'undefined' ? document : null);
+    if (!doc || typeof doc.cookie !== 'string') return null;
+    try {
+      const pairs = doc.cookie.split(';');
+      for (let i = 0; i < pairs.length; i++) {
+        const part = pairs[i].trim();
+        if (part.indexOf(COOKIE_KEY + '=') === 0) {
+          const val = decodeURIComponent(part.slice(COOKIE_KEY.length + 1)).trim();
+          if (isValidUuid(val)) {
+            return val.toLowerCase();
+          }
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  /**
+   * Guarda visitor_key en cookie first-party (SameSite=Lax; Secure en HTTPS).
+   */
+  function writeCookieVisitorKey(documentObj, visitorKey) {
+    const doc = documentObj || (typeof document !== 'undefined' ? document : null);
+    if (!doc || !isValidUuid(visitorKey)) return false;
+    try {
+      const isHttps = typeof window !== 'undefined' && window.location && window.location.protocol === 'https:';
+      const secureFlag = isHttps ? '; Secure' : '';
+      doc.cookie = COOKIE_KEY + '=' + encodeURIComponent(visitorKey.toLowerCase()) +
+        '; path=/; max-age=31536000; SameSite=Lax' + secureFlag;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Recupera o genera un visitor_key anónimo y estable sincronizado entre localStorage y cookie.
+   * Si ambos fallan o están bloqueados, devuelve un UUID efímero de manera segura.
+   */
+  function getVisitorKey(storageObj, generateIdFunc, documentObj) {
     const storage = getSafeStorage(storageObj);
     const gen = generateIdFunc || generateUuidV4;
+    let storedId = null;
+
     if (storage) {
       try {
-        const stored = storage.getItem(STORAGE_KEY);
-        if (stored && isValidUuid(stored)) {
-          return stored.toLowerCase();
+        const raw = storage.getItem(STORAGE_KEY);
+        if (raw && isValidUuid(raw)) {
+          storedId = raw.toLowerCase();
         }
-        const newId = gen();
-        if (!newId || !isValidUuid(newId)) return null;
-        storage.setItem(STORAGE_KEY, newId.toLowerCase());
-        return newId.toLowerCase();
-      } catch (e) {
-        // Bloqueo de privacidad, modo incógnito o QuotaExceededError -> continuar sin bloquear
-      }
+      } catch (e) {}
     }
-    // Identidad efímera para esta carga
-    const ephemeralId = gen();
-    return (ephemeralId && isValidUuid(ephemeralId)) ? ephemeralId.toLowerCase() : null;
+
+    const cookieId = readCookieVisitorKey(documentObj);
+    const resolvedId = storedId || cookieId;
+
+    if (resolvedId) {
+      if (storage && !storedId) {
+        try { storage.setItem(STORAGE_KEY, resolvedId); } catch (e) {}
+      }
+      if (!cookieId) {
+        writeCookieVisitorKey(documentObj, resolvedId);
+      }
+      return resolvedId;
+    }
+
+    const newId = gen();
+    if (!newId || !isValidUuid(newId)) return null;
+    const normalized = newId.toLowerCase();
+
+    if (storage) {
+      try { storage.setItem(STORAGE_KEY, normalized); } catch (e) {}
+    }
+    writeCookieVisitorKey(documentObj, normalized);
+    return normalized;
   }
 
   /**
@@ -134,6 +257,8 @@
     try {
       const payload = {
         token: data.token.toLowerCase(),
+        requestId: data.requestId || null,
+        webConfirmed: Boolean(data.webConfirmed),
         businessId: data.businessId || null,
         promoId: data.promoId || null,
         targetType: data.targetType || 'negocio',
@@ -162,11 +287,11 @@
       const parsed = JSON.parse(raw);
       if (parsed && parsed.timestamp && (Date.now() - parsed.timestamp) < 48 * 3600 * 1000) {
         if (isValidToken(parsed.token)) {
-          // Si no se especifica target, se devuelve por compatibilidad
           if (!target) return parsed;
 
-          // Si se especifica target, verificar coincidencia estricta de ruta o identificador
-          const targetPath = typeof target === 'string' ? target.replace(/^\/+/, '') : ((target && target.path) ? target.path.replace(/^\/+/, '') : null);
+          const targetPath = typeof target === 'string'
+            ? target.replace(/^\/+/, '')
+            : ((target && target.path) ? target.path.replace(/^\/+/, '') : null);
           const targetBiz = (target && typeof target === 'object') ? target.businessId : null;
           const targetPromo = (target && typeof target === 'object') ? target.promoId : null;
 
@@ -270,7 +395,7 @@
     if (params.has('rid')) {
       params.delete('rid');
     }
-    // Se adjunta el nuevo request_id de esta carga de página para preservar la trazabilidad
+    // Se adjunta el nuevo request_id de esta carga de página para preservar la trazabilidad e idempotencia
     if (requestId) {
       params.set('rid', requestId);
     }
@@ -281,8 +406,7 @@
 
   /**
    * Construye las URLs para las tiendas oficiales (Google Play y App Store).
-   * En Android incluye el parámetro &referrer= para habilitar en el futuro
-   * el Google Play Install Referrer API.
+   * En Android incluye el parámetro &referrer= para Google Play Install Referrer.
    */
   function buildStoreUrls(referralToken, requestId, businessId, promoId) {
     let referrer = '';
@@ -315,22 +439,172 @@
   }
 
   /**
-   * Registro web desactivado: la página web intermedia NO debe registrar visitas de referidos.
+   * Solicita al servidor un reto firmado de un solo uso para habilitar la confirmación
+   * manual de visita web. Llamar a esta función NO contabiliza ninguna visita.
+   */
+  function requestWebChallenge(referralToken, visitorKey, options) {
+    const opts = options || {};
+    const fetchFn = opts.fetch || (typeof fetch === 'function' ? fetch.bind(global) : null);
+    const endpoint = opts.endpointUrl || ENDPOINT_URL;
+
+    if (!fetchFn || !isValidToken(referralToken) || !isValidUuid(visitorKey)) {
+      return Promise.resolve({ ok: false, code: 'invalid_parameters' });
+    }
+    if (isLikelyBotClient(opts.userAgent, opts.navigator)) {
+      return Promise.resolve({ ok: false, code: 'bot_filtered' });
+    }
+
+    return fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'issue_web_challenge',
+        referral_token: referralToken.trim().toLowerCase(),
+        visitor_key: visitorKey.trim().toLowerCase()
+      })
+    })
+      .then(function (resp) {
+        if (!resp || !resp.ok) {
+          return { ok: false, code: 'http_error' };
+        }
+        return resp.json();
+      })
+      .then(function (data) {
+        if (data && data.success && data.challenge_token) {
+          return {
+            ok: true,
+            challengeToken: data.challenge_token,
+            expiresAt: data.expires_at || null,
+            minDwellMs: typeof data.min_dwell_ms === 'number' ? data.min_dwell_ms : DEFAULT_MIN_DWELL_MS,
+            issuedAtLocal: Date.now()
+          };
+        }
+        return { ok: false, code: (data && data.code) || 'challenge_rejected' };
+      })
+      .catch(function () {
+        return { ok: false, code: 'network_error' };
+      });
+  }
+
+  const inFlightConfirmations = {};
+
+  function waitMs(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
+  }
+
+  /**
+   * Confirma una visita web protegida ÚNICAMENTE tras una interacción humana explícita.
+   * Garantiza:
+   * - Idempotencia en memoria ante dobles pulsaciones (clave referralToken + requestId).
+   * - Reto firmado de un solo uso emitido por servidor + tiempo mínimo de permanencia.
+   * - Compatibilidad con keepalive para clics que redirigen a tienda.
+   */
+  function confirmProtectedWebVisit(options) {
+    const opts = options || {};
+    const referralToken = typeof opts.referralToken === 'string' ? opts.referralToken.trim().toLowerCase() : '';
+    const visitorKey = typeof opts.visitorKey === 'string' ? opts.visitorKey.trim().toLowerCase() : '';
+    const requestId = typeof opts.requestId === 'string' ? opts.requestId.trim().toLowerCase() : '';
+    const fetchFn = opts.fetch || (typeof fetch === 'function' ? fetch.bind(global) : null);
+    const endpoint = opts.endpointUrl || ENDPOINT_URL;
+
+    if (!fetchFn || !isValidToken(referralToken) || !isValidUuid(visitorKey) || !isValidUuid(requestId)) {
+      return Promise.resolve({ ok: false, counted: false, code: 'invalid_parameters' });
+    }
+    if (isLikelyBotClient(opts.userAgent, opts.navigator)) {
+      return Promise.resolve({ ok: false, counted: false, code: 'bot_filtered' });
+    }
+
+    const dedupeKey = referralToken + ':' + requestId;
+    if (inFlightConfirmations[dedupeKey]) {
+      return inFlightConfirmations[dedupeKey];
+    }
+
+    const challengePromise = (opts.challenge && opts.challenge.ok && opts.challenge.challengeToken)
+      ? Promise.resolve(opts.challenge)
+      : requestWebChallenge(referralToken, visitorKey, {
+          fetch: fetchFn,
+          endpointUrl: endpoint,
+          userAgent: opts.userAgent,
+          navigator: opts.navigator
+        });
+
+    const p = challengePromise.then(function (challenge) {
+      if (!challenge || !challenge.ok || !challenge.challengeToken) {
+        delete inFlightConfirmations[dedupeKey];
+        return {
+          ok: false,
+          counted: false,
+          code: (challenge && challenge.code) || 'web_challenge_unavailable'
+        };
+      }
+
+      const minDwell = Math.max(DEFAULT_MIN_DWELL_MS, Number(challenge.minDwellMs || DEFAULT_MIN_DWELL_MS));
+      const elapsed = Date.now() - Number(challenge.issuedAtLocal || 0);
+      const remaining = opts.skipDwellWait ? 0 : Math.max(0, minDwell - elapsed);
+
+      return (remaining > 0 ? waitMs(remaining) : Promise.resolve()).then(function () {
+        return fetchFn(endpoint, {
+          method: 'POST',
+          keepalive: Boolean(opts.keepalive),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'record_visit',
+            referral_token: referralToken,
+            visitor_type: 'web',
+            visitor_key: visitorKey,
+            request_id: requestId,
+            web_challenge_token: challenge.challengeToken
+          })
+        });
+      });
+    })
+      .then(function (resp) {
+        if (!resp || typeof resp.json !== 'function') {
+          return resp;
+        }
+        if (!resp.ok) {
+          delete inFlightConfirmations[dedupeKey];
+          return { ok: false, counted: false, code: 'http_error' };
+        }
+        return resp.json().then(function (data) {
+          return {
+            ok: Boolean(data && data.success),
+            counted: Boolean(data && data.counted),
+            idempotent: Boolean(data && data.idempotent),
+            rejectionReason: (data && data.rejection_reason) || null,
+            code: (data && data.code) || null,
+            data: data || null
+          };
+        });
+      })
+      .catch(function () {
+        delete inFlightConfirmations[dedupeKey];
+        return { ok: false, counted: false, code: 'network_error' };
+      });
+
+    inFlightConfirmations[dedupeKey] = p;
+    return p;
+  }
+
+  /**
+   * El registro automático sin interacción sigue DESACTIVADO por diseño para bloquear bots.
    * Devuelve siempre una promesa resuelta con false sin realizar peticiones de red.
    */
   function sendVisitRequest(referralToken, visitorKey, requestId, fetchFunc) {
-    // Registro web desactivado: 0 llamadas de red al endpoint desde la web
     return Promise.resolve(false);
   }
 
   /**
-   * Flujo principal de procesamiento y redirección a la app nativa.
-   * Construye el esquema recienabierto://... con ref y rid, persiste el estado en
-   * localStorage y resuelve de forma inmediata para permitir la apertura de la app.
+   * Flujo principal de preparación y redirección a la app nativa.
+   * NO envía record_visit automáticamente al cargar; devuelve schemeUrl, requestId y visitorKey
+   * para permitir apertura de app o confirmación web protegida tras interacción humana.
    */
   function processAndRedirect(urlInput, options) {
     const opts = options || {};
     const storage = opts.storage || null;
+    const documentObj = opts.document || null;
     const generateId = opts.generateUuid || function () { return generateUuidV4(opts.crypto); };
 
     function getFallbackScheme() {
@@ -348,7 +622,6 @@
 
     const parsed = parseWebUrl(urlInput);
 
-    // Si no tiene ref o el token es inválido, abrir ruta limpia original sin rid ni registro
     if (!parsed.valid) {
       const cleanScheme = (parsed.path)
         ? buildCustomSchemeUrl(parsed.path, parsed.searchParams, null)
@@ -358,31 +631,29 @@
         called: false,
         schemeUrl: cleanScheme,
         requestId: null,
+        visitorKey: null,
       });
     }
 
-    // 1. Identidad web para trazabilidad
-    const visitorKey = getVisitorKey(storage, generateId);
+    const visitorKey = getVisitorKey(storage, generateId, documentObj);
 
-    // 2. Generar un request_id único para esta carga de página
     const rawRequestId = generateId();
     const requestId = rawRequestId && isValidUuid(rawRequestId) ? rawRequestId.toLowerCase() : null;
 
-    // Si la generación falla, abrir normalmente la app con el esquema fallback
     if (!requestId) {
       return Promise.resolve({
         called: false,
         schemeUrl: getFallbackScheme(),
         requestId: null,
+        visitorKey: visitorKey,
       });
     }
 
-    // 3. Construir URL nativa con el mismo request_id como rid y token en minúsculas
     const schemeUrl = buildCustomSchemeUrl(parsed.path, parsed.searchParams, requestId);
 
-    // 4. Guardar invitación pendiente en almacenamiento seguro para recuperación tras instalación
     savePendingReferral(storage, {
       token: parsed.referralToken,
+      requestId: requestId,
       businessId: parsed.businessId,
       promoId: parsed.promoId,
       targetType: parsed.targetType,
@@ -391,24 +662,28 @@
       rawUrl: typeof urlInput === 'string' ? urlInput : (urlInput.href || '')
     });
 
-    // 5. Registro web desactivado: resolver inmediatamente sin peticiones de red
-    // La visita se registrará única y exclusivamente dentro de la APP al abrir la ficha
     return Promise.resolve({
       called: false,
       schemeUrl: schemeUrl,
       requestId: requestId,
-      raceResult: 'web_registration_disabled',
+      visitorKey: visitorKey,
+      raceResult: 'web_registration_requires_interaction',
     });
   }
 
   const exported = {
     STORAGE_KEY: STORAGE_KEY,
+    COOKIE_KEY: COOKIE_KEY,
     PENDING_REFERRAL_KEY: PENDING_REFERRAL_KEY,
     ENDPOINT_URL: ENDPOINT_URL,
     getSafeStorage: getSafeStorage,
     generateUuidV4: generateUuidV4,
     isValidUuid: isValidUuid,
     isValidToken: isValidToken,
+    isLikelyBotClient: isLikelyBotClient,
+    detectInAppBrowser: detectInAppBrowser,
+    readCookieVisitorKey: readCookieVisitorKey,
+    writeCookieVisitorKey: writeCookieVisitorKey,
     getVisitorKey: getVisitorKey,
     savePendingReferral: savePendingReferral,
     getPendingReferral: getPendingReferral,
@@ -416,6 +691,8 @@
     parseWebUrl: parseWebUrl,
     buildCustomSchemeUrl: buildCustomSchemeUrl,
     buildStoreUrls: buildStoreUrls,
+    requestWebChallenge: requestWebChallenge,
+    confirmProtectedWebVisit: confirmProtectedWebVisit,
     sendVisitRequest: sendVisitRequest,
     processAndRedirect: processAndRedirect,
   };
