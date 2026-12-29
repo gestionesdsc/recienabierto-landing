@@ -17,8 +17,6 @@ interface PromoData {
   business_id?: string | null;
   business_name?: string | null;
   business_image_url?: string | null;
-  referral_mode_enabled?: boolean | null;
-  referral_visits_per_entry?: number | null;
 }
 
 function escapeHtml(str: string): string {
@@ -65,29 +63,7 @@ async function fetchPromotionMetadata(
     if (rpcRes.ok) {
       const data = await rpcRes.json();
       if (data && (data.id || data.title || data.business_name)) {
-        const promo = data as PromoData;
-        if (promo.id && UUID_REGEX.test(promo.id)) {
-          try {
-            const mechRes = await fetch(
-              `${SUPABASE_URL}/rest/v1/promotions?id=eq.${encodeURIComponent(promo.id)}&select=referral_mode_enabled,referral_visits_per_entry&limit=1`,
-              { headers }
-            );
-            if (mechRes.ok) {
-              const rows = await mechRes.json();
-              if (Array.isArray(rows) && rows[0]) {
-                promo.referral_mode_enabled = typeof rows[0].referral_mode_enabled === "boolean"
-                  ? rows[0].referral_mode_enabled
-                  : null;
-                promo.referral_visits_per_entry = typeof rows[0].referral_visits_per_entry === "number"
-                  ? rows[0].referral_visits_per_entry
-                  : null;
-              }
-            }
-          } catch (_e) {
-            // Fallo silencioso: nunca bloquear OG ni la landing por lectura de mecánica
-          }
-        }
-        return promo;
+        return data as PromoData;
       }
     }
   } catch (_e) {
@@ -227,15 +203,6 @@ export default async (req: Request, context: Context) => {
     );
   }
 
-  const referralMechanicMeta = [
-    typeof promoData?.referral_mode_enabled === "boolean"
-      ? `  <meta name="ra:referral-mode-enabled" content="${promoData.referral_mode_enabled ? "true" : "false"}">`
-      : "",
-    typeof promoData?.referral_visits_per_entry === "number" && promoData.referral_visits_per_entry > 0
-      ? `  <meta name="ra:referral-visits-per-entry" content="${Math.floor(promoData.referral_visits_per_entry)}">`
-      : "",
-  ].filter(Boolean).join("\n");
-
   // Reemplazar o insertar bloque Open Graph y Twitter Cards limpio
   const dynamicMetaBlock = `
   <!-- Metadatos dinámicos Open Graph / WhatsApp / Telegram / Redes Sociales -->
@@ -257,13 +224,12 @@ export default async (req: Request, context: Context) => {
   <meta name="twitter:description" content="${escapedDesc}">
   <meta name="twitter:image" content="${escapedImage}">
   <link rel="canonical" href="${escapedUrl}">
-${referralMechanicMeta ? referralMechanicMeta + "\n" : ""}`;
+`;
 
-  // Eliminar etiquetas OG, twitter y meta de mecánica previas para evitar duplicidades
+  // Eliminar etiquetas OG y twitter previas para evitar duplicidades
   html = html
     .replace(/<meta\s+property=["']og:[^"']*["'][^>]*>\s*/gi, "")
     .replace(/<meta\s+name=["']twitter:[^"']*["'][^>]*>\s*/gi, "")
-    .replace(/<meta\s+name=["']ra:referral-[^"']*["'][^>]*>\s*/gi, "")
     .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, "");
 
   // Insertar justo después de <head>

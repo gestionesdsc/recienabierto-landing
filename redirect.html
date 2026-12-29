@@ -13,8 +13,6 @@
       --teal-dark: #139ca9;
       --purple: #7c3aed;
       --purple-dark: #6d28d9;
-      --green: #16a34a;
-      --green-dark: #15803d;
       --bg: #F8FAFC;
       --card-bg: #FFFFFF;
       --text-main: #0F172A;
@@ -105,93 +103,65 @@
       line-height: 1.25;
       font-weight: 800;
       color: var(--navy);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
 
     .app-subtitle {
-      font-size: 14px;
-      line-height: 1.4;
-      color: var(--text-muted);
-      margin-bottom: 18px;
-    }
-
-    .app-message-box {
-      background: #F8FAFC;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 15px 16px;
-      text-align: center;
-      margin-bottom: 18px;
-      font-size: 14px;
+      font-size: 14.5px;
       line-height: 1.45;
       color: #334155;
       font-weight: 500;
+      margin-bottom: 18px;
     }
 
-    .inapp-hint {
-      display: none;
-      background: #FFFBEB;
-      border: 1px solid #FDE68A;
-      color: #92400E;
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      line-height: 1.4;
+    .download-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 16px;
+      text-align: center;
+      margin-top: 16px;
       margin-bottom: 14px;
-      font-weight: 600;
     }
 
-    .visit-status-box {
-      display: none;
-      border-radius: 12px;
-      padding: 12px 14px;
+    .download-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    .download-desc {
       font-size: 13.5px;
-      line-height: 1.4;
-      font-weight: 600;
+      line-height: 1.45;
+      color: #475569;
+      font-weight: 500;
       margin-bottom: 14px;
     }
 
-    .visit-status-box.success {
-      background: #ECFDF5;
-      border: 1px solid #A7F3D0;
-      color: #065F46;
-    }
-
-    .visit-status-box.info {
-      background: #F1F5F9;
-      border: 1px solid #CBD5E1;
-      color: #334155;
-    }
-
-    .btn-confirm {
-      display: none;
+    .btn-open-primary {
+      display: flex;
       align-items: center;
       justify-content: center;
       width: 100%;
       padding: 16px 18px;
-      background-color: var(--green);
+      background-color: var(--purple);
       color: #FFFFFF !important;
       font-size: 15px;
       line-height: 1.2;
       font-weight: 800;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
       text-decoration: none;
       border-radius: 14px;
-      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.28);
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.28);
       cursor: pointer;
       border: none;
-      transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
-      margin-bottom: 12px;
+      transition: background-color 0.15s ease, transform 0.1s ease;
     }
 
-    .btn-confirm:active {
-      background-color: var(--green-dark);
+    .btn-open-primary:active {
+      background-color: var(--purple-dark);
       transform: translateY(1px);
-    }
-
-    .btn-confirm:disabled {
-      opacity: 0.7;
-      cursor: default;
     }
 
     .btn-primary {
@@ -199,49 +169,23 @@
       align-items: center;
       justify-content: center;
       width: 100%;
-      padding: 16px 18px;
+      padding: 15px 18px;
       background-color: var(--teal);
       color: #FFFFFF !important;
       font-size: 15px;
       line-height: 1.2;
       font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.2px;
       text-decoration: none;
       border-radius: 14px;
-      box-shadow: 0 4px 14px rgba(24, 183, 198, 0.35);
+      box-shadow: 0 4px 14px rgba(24, 183, 198, 0.30);
       cursor: pointer;
       border: none;
       transition: background-color 0.15s ease, transform 0.1s ease;
-      margin-bottom: 12px;
     }
 
     .btn-primary:active {
       background-color: var(--teal-dark);
-      transform: translateY(1px);
-    }
-
-    .btn-secondary {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      padding: 15px 18px;
-      background-color: #FFFFFF;
-      color: var(--purple) !important;
-      font-size: 14.5px;
-      line-height: 1.2;
-      font-weight: 700;
-      text-decoration: none;
-      border-radius: 14px;
-      border: 2px solid var(--purple);
-      cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-      margin-bottom: 14px;
-    }
-
-    .btn-secondary:active {
-      background-color: #f5f3ff;
       transform: translateY(1px);
     }
 
@@ -287,7 +231,7 @@
   <!-- Estado de carga inicial breve -->
   <div id="loading-state">
     <div class="spinner"></div>
-    <p class="status-text">Conectando con el sorteo...</p>
+    <p class="status-text">Conectando con Recién Abierto...</p>
   </div>
 
   <!-- Tarjeta móvil interactiva (Android / iOS) -->
@@ -295,28 +239,26 @@
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
     <div class="badge-invite">🎁 INVITACIÓN AL SORTEO</div>
     <h1 class="app-title">Ayuda a quien te ha invitado</h1>
-    <div id="action-prompt" class="app-message-box">
-      Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.
-    </div>
+    <p id="action-prompt" class="app-subtitle">
+      Abre este enlace desde Recién Abierto con tu sesión iniciada para ayudarle a conseguir una participación extra.
+    </p>
 
-    <div id="inapp-hint" class="inapp-hint"></div>
-    <div id="visit-status-mobile" class="visit-status-box"></div>
-
-    <!-- Acción protegida sin instalar ni registrarse -->
-    <button type="button" id="btn-confirm-visit" class="btn-confirm">
-      Regalar una participación extra
-    </button>
-
-    <!-- Acción manual: abrir si ya tiene la app -->
-    <a id="btn-open-app" href="#" class="btn-secondary">
-      <span>Ya tengo la app · Abrir en la app</span>
+    <!-- Acción principal: abrir en la app -->
+    <a id="btn-open-app" href="#" class="btn-open-primary">
+      <span>Ya tengo la app · Abrir sorteo</span>
       <span style="margin-left:6px;">→</span>
     </a>
 
-    <!-- Descarga gratuita de la app -->
-    <a id="btn-download" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">
-      DESCARGAR RECIÉN ABIERTO
-    </a>
+    <!-- Bloque descarga para nuevos usuarios -->
+    <div class="download-box">
+      <h2 id="download-title" class="download-title">¿Todavía no tienes Recién Abierto?</h2>
+      <p id="download-desc" class="download-desc">
+        Descárgala gratis y vuelve a abrir este enlace. Descubre nuevas aperturas, planes, sorteos y ventajas cerca de ti.
+      </p>
+      <a id="btn-download" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary">
+        Descargar Recién Abierto
+      </a>
+    </div>
 
     <!-- Auxiliar: Copiar enlace -->
     <div class="helper-row">
@@ -329,21 +271,21 @@
   <!-- Tarjeta para ordenadores de escritorio -->
   <div id="desktop-state" class="card" style="display: none;" aria-live="polite">
     <img src="/logo-recien-abierto.png" alt="Recién Abierto" class="app-logo">
-    <div class="badge-invite">🎁 SORTEO EN RECIÉN ABIERTO</div>
+    <div class="badge-invite">🎁 INVITACIÓN AL SORTEO</div>
     <h1 class="app-title">Ayuda a quien te ha invitado</h1>
-    <p id="desktop-prompt" class="app-subtitle" style="margin-bottom:14px;">Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.</p>
+    <p id="desktop-prompt" class="app-subtitle">
+      Abre este enlace desde Recién Abierto con tu sesión iniciada para ayudarle a conseguir una participación extra.
+    </p>
 
-    <div id="visit-status-desktop" class="visit-status-box"></div>
-
-    <button type="button" id="btn-confirm-desktop" class="btn-confirm">
-      Regalar una participación extra
-    </button>
-
-    <div class="app-message-box" style="margin-bottom:16px;">
-      ¿También quieres participar tú? Abre este enlace desde tu móvil o descarga Recién Abierto gratis en Google Play o App Store.
+    <div class="download-box" style="margin-top:0; margin-bottom:16px;">
+      <h2 id="desktop-download-title" class="download-title">¿Todavía no tienes Recién Abierto?</h2>
+      <p id="desktop-download-desc" class="download-desc" style="margin-bottom:0;">
+        Descárgala gratis y vuelve a abrir este enlace. Descubre nuevas aperturas, planes, sorteos y ventajas cerca de ti.
+      </p>
     </div>
+
     <button type="button" id="btn-copy-desktop" class="btn-primary" style="margin-bottom:0;">
-      COPIAR ENLACE AL PORTAPAPELES
+      Copiar enlace
     </button>
     <div id="toast-copy-desktop" class="toast-msg">✓ Enlace copiado al portapapeles</div>
   </div>
@@ -364,11 +306,6 @@
       const loadingEl = document.getElementById("loading-state");
       const actionCardEl = document.getElementById("action-card");
       const desktopCardEl = document.getElementById("desktop-state");
-      const inAppHintEl = document.getElementById("inapp-hint");
-      const visitStatusMobile = document.getElementById("visit-status-mobile");
-      const visitStatusDesktop = document.getElementById("visit-status-desktop");
-      const btnConfirmVisit = document.getElementById("btn-confirm-visit");
-      const btnConfirmDesktop = document.getElementById("btn-confirm-desktop");
       const btnDownload = document.getElementById("btn-download");
       const btnOpenApp = document.getElementById("btn-open-app");
       const btnCopyLink = document.getElementById("btn-copy-link");
@@ -381,43 +318,31 @@
       const currentSearch = window.location.search || '';
 
       const parsed = (PR && PR.parseWebUrl) ? PR.parseWebUrl(window.location) : null;
+
+      if (PR && PR.processAndRedirect) {
+        PR.processAndRedirect(window.location, { storage: storage });
+      }
+
       const currentBizId = (parsed && parsed.businessId) ? parsed.businessId : null;
       const currentPromoId = (parsed && parsed.promoId) ? parsed.promoId : null;
       const activePath = currentPathname || (parsed && parsed.path ? parsed.path : 'negocio/default');
 
       let activeToken = (parsed && parsed.valid) ? parsed.referralToken : null;
-      let recoveredRequestId = null;
-      let alreadyConfirmedInWeb = false;
 
-      if (PR && PR.getPendingReferral) {
+      if (!activeToken && PR && PR.getPendingReferral) {
         const storedPending = PR.getPendingReferral(storage, {
           path: activePath,
           businessId: currentBizId,
           promoId: currentPromoId
         });
         if (storedPending && storedPending.token) {
-          if (!activeToken) {
-            activeToken = storedPending.token;
-          }
-          // Si reabre el mismo enlace de referido, reutilizar siempre el mismo requestId (rid)
-          // para garantizar deduplicación estricta entre web y app 1.13.0.
-          if (activeToken && storedPending.token === activeToken) {
-            if (storedPending.requestId && PR.isValidUuid && PR.isValidUuid(storedPending.requestId)) {
-              recoveredRequestId = storedPending.requestId;
-            }
-            if (storedPending.webConfirmed) {
-              alreadyConfirmedInWeb = true;
-            }
-          }
+          activeToken = storedPending.token;
         }
       }
 
       const isReferralActive = Boolean(activeToken);
-      const visitorKey = (isReferralActive && PR && PR.getVisitorKey)
-        ? PR.getVisitorKey(storage, null, document)
-        : null;
-      const requestId = isReferralActive
-        ? (recoveredRequestId || (PR && PR.generateUuidV4 ? PR.generateUuidV4() : null))
+      const requestId = (isReferralActive && PR && PR.generateUuidV4)
+        ? PR.generateUuidV4()
         : null;
 
       let schemeUrl = 'recienabierto://' + activePath;
@@ -430,8 +355,6 @@
       if (activeToken && PR && PR.savePendingReferral) {
         PR.savePendingReferral(storage, {
           token: activeToken,
-          requestId: requestId,
-          webConfirmed: alreadyConfirmedInWeb,
           businessId: currentBizId,
           promoId: currentPromoId,
           path: activePath,
@@ -440,130 +363,30 @@
         });
       }
 
-      // Pre-emitir reto firmado de un solo uso (NO registra ninguna visita)
-      let prefetchedChallengePromise = null;
-      if (isReferralActive && !alreadyConfirmedInWeb && visitorKey && PR && PR.requestWebChallenge) {
-        prefetchedChallengePromise = PR.requestWebChallenge(activeToken, visitorKey);
-      }
-
-      // Configurar botones de tiendas oficiales
       const storeUrls = (PR && PR.buildStoreUrls)
         ? PR.buildStoreUrls(activeToken, requestId, currentBizId, currentPromoId)
         : null;
 
+      btnDownload.textContent = "Descargar Recién Abierto";
       if (isAndroid) {
-        btnDownload.textContent = "DESCARGAR EN GOOGLE PLAY";
         btnDownload.href = storeUrls ? storeUrls.android.webUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
       } else if (isIOS) {
-        btnDownload.textContent = "DESCARGAR EN APP STORE";
         btnDownload.href = storeUrls ? storeUrls.ios.webUrl : "https://apps.apple.com/es/app/recien-abierto/id6766087032";
       } else {
-        btnDownload.textContent = "DESCARGAR RECIÉN ABIERTO";
         btnDownload.href = storeUrls ? storeUrls.android.webUrl : "https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto";
       }
       btnDownload.target = "_blank";
       btnDownload.rel = "noopener noreferrer";
       btnOpenApp.href = schemeUrl;
 
-      // Leer mecánica configurada del sorteo (inyectada por og-preview sin modificar Supabase)
-      function readMetaContent(name) {
-        const el = document.querySelector('meta[name="' + name + '"]');
-        return el ? (el.getAttribute('content') || '').trim() : null;
-      }
-
-      const metaReferralEnabled = readMetaContent('ra:referral-mode-enabled');
-      const metaVisitsPerEntryRaw = readMetaContent('ra:referral-visits-per-entry');
-      const parsedVisitsPerEntry = metaVisitsPerEntryRaw ? parseInt(metaVisitsPerEntryRaw, 10) : 1;
-      const visitsPerEntry = (Number.isFinite(parsedVisitsPerEntry) && parsedVisitsPerEntry > 0)
-        ? parsedVisitsPerEntry
-        : 1;
-      const referralModeConfigured = metaReferralEnabled !== 'false';
-      const isSingleVisitReward = visitsPerEntry === 1;
-
-      const copy = isSingleVisitReward
-        ? {
-            title: 'Ayuda a quien te ha invitado',
-            description: 'Con tu visita puedes darle una participación extra en el sorteo. No necesitas registrarte ni descargar la app.',
-            buttonLabel: 'Regalar una participación extra',
-            pendingLabel: 'Regalando participación...',
-            confirmedButtonLabel: '✓ PARTICIPACIÓN REGALADA',
-            confirmedMessage: '¡Participación regalada! Tu visita ya ha contado para quien te ha invitado, sin necesidad de registrarte ni descargar la app.',
-            alreadyConfirmedMobile: 'Ya has regalado tu participación extra con este enlace. Si también quieres participar tú, abre o descarga Recién Abierto.',
-            alreadyConfirmedDesktop: 'Ya has regalado tu participación extra con este enlace.',
-            duplicateButtonLabel: '✓ YA HAS PARTICIPADO',
-            duplicateMessage: 'Tu visita a este enlace ya había contado anteriormente.'
-          }
-        : {
-            title: 'Ayuda a quien te ha invitado',
-            description: 'Con tu visita le acercas a conseguir una participación extra en el sorteo (necesita ' + visitsPerEntry + ' visitas). No necesitas registrarte ni descargar la app.',
-            buttonLabel: 'Sumar mi visita al sorteo',
-            pendingLabel: 'Sumando visita...',
-            confirmedButtonLabel: '✓ VISITA SUMADA',
-            confirmedMessage: '¡Visita sumada! Has acercado a quien te ha invitado a su próxima participación en el sorteo, sin necesidad de registrarte ni descargar la app.',
-            alreadyConfirmedMobile: 'Tu visita ya está sumada en este enlace. Si también quieres participar tú, abre o descarga Recién Abierto.',
-            alreadyConfirmedDesktop: 'Tu visita ya está sumada en este enlace.',
-            duplicateButtonLabel: '✓ VISITA YA SUMADA',
-            duplicateMessage: 'Tu visita a este enlace ya había quedado sumada anteriormente.'
-          };
-
-      const canConfirmWebVisit = isReferralActive && referralModeConfigured;
-
-      if (canConfirmWebVisit) {
-        const mobileTitleEl = actionCardEl.querySelector('.app-title');
-        const mobilePromptEl = document.getElementById('action-prompt');
-        const desktopTitleEl = desktopCardEl.querySelector('.app-title');
-        const desktopPromptEl = document.getElementById('desktop-prompt');
-
-        if (mobileTitleEl) mobileTitleEl.textContent = copy.title;
-        if (mobilePromptEl) mobilePromptEl.textContent = copy.description;
-        if (desktopTitleEl) desktopTitleEl.textContent = copy.title;
-        if (desktopPromptEl) desktopPromptEl.textContent = copy.description;
-
-        btnConfirmVisit.textContent = copy.buttonLabel;
-        btnConfirmDesktop.textContent = copy.buttonLabel;
-        btnConfirmVisit.style.display = 'flex';
-        btnConfirmDesktop.style.display = 'flex';
-        btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
-
-        if (alreadyConfirmedInWeb) {
-          btnConfirmVisit.disabled = true;
-          btnConfirmVisit.textContent = copy.confirmedButtonLabel;
-          btnConfirmDesktop.disabled = true;
-          btnConfirmDesktop.textContent = copy.confirmedButtonLabel;
-          showVisitStatus(visitStatusMobile, 'success', copy.alreadyConfirmedMobile);
-          showVisitStatus(visitStatusDesktop, 'success', copy.alreadyConfirmedDesktop);
-        }
-
-        if (inAppBrowser && inAppHintEl) {
-          const appName = inAppBrowser === 'instagram'
-            ? 'Instagram'
-            : (inAppBrowser === 'whatsapp' ? 'WhatsApp' : 'esta aplicación');
-          inAppHintEl.textContent = 'Has abierto este enlace desde ' + appName + '. Pulsa «' + copy.buttonLabel + '» o «Ya tengo la app · Entrar al sorteo» si ya usas Recién Abierto.';
-          inAppHintEl.style.display = 'block';
-        }
-      } else if (isReferralActive && !referralModeConfigured) {
-        const titleEl = actionCardEl.querySelector('.app-title');
-        if (titleEl) titleEl.textContent = 'Descubre este sorteo en Recién Abierto';
-        const promptEl = document.getElementById('action-prompt');
-        if (promptEl) {
-          promptEl.textContent = 'Este sorteo se gestiona directamente dentro de la aplicación oficial de Recién Abierto. Descárgala gratis o ábrela si ya la tienes instalada.';
-        }
-        btnOpenApp.innerHTML = "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>";
-
-        const desktopTitle = desktopCardEl.querySelector('.app-title');
-        if (desktopTitle) desktopTitle.textContent = 'Descubre este sorteo en tu móvil';
-        const desktopPrompt = document.getElementById('desktop-prompt');
-        if (desktopPrompt) {
-          desktopPrompt.textContent = 'Este sorteo se gestiona directamente dentro de la aplicación oficial de Recién Abierto.';
-        }
-      } else {
+      if (!isReferralActive) {
         const badgeEl = actionCardEl.querySelector('.badge-invite');
         if (badgeEl) badgeEl.textContent = '📍 RECIÉN ABIERTO';
         const titleEl = actionCardEl.querySelector('.app-title');
         if (titleEl) titleEl.textContent = 'Descubre este negocio';
         const promptEl = document.getElementById('action-prompt');
         if (promptEl) {
-          promptEl.textContent = '¿Todavía no tienes Recién Abierto? Descárgala gratis y, cuando termine la instalación, vuelve a este enlace para abrir la ficha en la app.';
+          promptEl.textContent = 'Abre este enlace en Recién Abierto para ver la ficha completa, novedades y promociones de este local.';
         }
         btnOpenApp.innerHTML = "<span>Ya tengo la app · Abrir en la app</span> <span style='margin-left:6px;'>→</span>";
 
@@ -571,105 +394,12 @@
         if (desktopBadge) desktopBadge.textContent = '📍 RECIÉN ABIERTO';
         const desktopTitle = desktopCardEl.querySelector('.app-title');
         if (desktopTitle) desktopTitle.textContent = 'Abre este negocio desde tu móvil';
-        const desktopSubtitle = desktopCardEl.querySelector('.app-subtitle');
-        if (desktopSubtitle) desktopSubtitle.textContent = 'La información, carta y promociones de este local están disponibles en la aplicación oficial.';
-      }
-
-      function showVisitStatus(targetEl, kind, text) {
-        if (!targetEl) return;
-        targetEl.className = 'visit-status-box ' + kind;
-        targetEl.textContent = text;
-        targetEl.style.display = 'block';
-      }
-
-      function triggerProtectedConfirmation(buttonEl, statusEl, keepaliveMode) {
-        if (!canConfirmWebVisit || !visitorKey || !requestId || !PR || !PR.confirmProtectedWebVisit) {
-          return Promise.resolve(null);
+        const desktopPrompt = document.getElementById('desktop-prompt');
+        if (desktopPrompt) {
+          desktopPrompt.textContent = 'La información, novedades y promociones de este local están disponibles en la aplicación oficial.';
         }
-        if (buttonEl) {
-          buttonEl.disabled = true;
-          buttonEl.textContent = copy.pendingLabel;
-        }
-        const challengeReady = prefetchedChallengePromise
-          ? prefetchedChallengePromise
-          : Promise.resolve(null);
-
-        return challengeReady.then(function (challenge) {
-          return PR.confirmProtectedWebVisit({
-            referralToken: activeToken,
-            visitorKey: visitorKey,
-            requestId: requestId,
-            challenge: challenge,
-            keepalive: Boolean(keepaliveMode)
-          });
-        }).then(function (result) {
-          if (!result) return null;
-          if (result.counted) {
-            alreadyConfirmedInWeb = true;
-            if (PR && PR.savePendingReferral) {
-              PR.savePendingReferral(storage, {
-                token: activeToken,
-                requestId: requestId,
-                webConfirmed: true,
-                businessId: currentBizId,
-                promoId: currentPromoId,
-                path: activePath,
-                schemeUrl: schemeUrl,
-                rawUrl: window.location.href
-              });
-            }
-            if (buttonEl) buttonEl.textContent = copy.confirmedButtonLabel;
-            showVisitStatus(statusEl, 'success', copy.confirmedMessage);
-          } else if (result.rejectionReason === 'duplicate_visitor' || result.rejectionReason === 'duplicate_visitor_user') {
-            alreadyConfirmedInWeb = true;
-            if (buttonEl) buttonEl.textContent = copy.duplicateButtonLabel;
-            showVisitStatus(statusEl, 'info', copy.duplicateMessage);
-          } else if (result.rejectionReason === 'self_visit_user' || result.rejectionReason === 'self_visit_installation') {
-            if (buttonEl) buttonEl.textContent = 'ENLACE PROPIO';
-            showVisitStatus(statusEl, 'info', 'Este es tu propio enlace de sorteo. Compártelo con otras personas para sumar participaciones.');
-          } else if (result.rejectionReason === 'daily_entries_limit_reached' || result.rejectionReason === 'max_entries_total_reached') {
-            if (buttonEl) buttonEl.textContent = 'LÍMITE ALCANZADO';
-            showVisitStatus(statusEl, 'info', 'Quien te ha invitado ya ha alcanzado el límite de participaciones disponible en este momento.');
-          } else if (result.rejectionReason === 'promotion_inactive') {
-            if (buttonEl) buttonEl.textContent = 'SORTEO FINALIZADO';
-            showVisitStatus(statusEl, 'info', 'Este sorteo ya no se encuentra activo.');
-          } else {
-            if (buttonEl) {
-              buttonEl.disabled = false;
-              buttonEl.textContent = copy.buttonLabel;
-            }
-            showVisitStatus(statusEl, 'info', 'No se pudo completar en este instante. Comprueba tu conexión o pulsa de nuevo.');
-          }
-          return result;
-        });
       }
 
-      if (btnConfirmVisit) {
-        btnConfirmVisit.addEventListener("click", function (e) {
-          if (e && e.isTrusted === false) return;
-          triggerProtectedConfirmation(btnConfirmVisit, visitStatusMobile, false);
-        });
-      }
-
-      if (btnConfirmDesktop) {
-        btnConfirmDesktop.addEventListener("click", function (e) {
-          if (e && e.isTrusted === false) return;
-          triggerProtectedConfirmation(btnConfirmDesktop, visitStatusDesktop, false);
-        });
-      }
-
-      // Al pulsar "Descargar", confirmamos la visita protegida con el mismo requestId (keepalive)
-      // para no perder la atribución si el usuario instala la app y no vuelve a WhatsApp.
-      if (btnDownload) {
-        btnDownload.addEventListener("click", function (e) {
-          if (e && e.isTrusted === false) return;
-          if (canConfirmWebVisit) {
-            triggerProtectedConfirmation(btnConfirmVisit, visitStatusMobile, true);
-          }
-        });
-      }
-
-      // Acción manual al pulsar "Abrir en la app"
       btnOpenApp.addEventListener("click", function (e) {
         e.preventDefault();
         btnOpenApp.style.opacity = "0.75";
@@ -678,7 +408,7 @@
         setTimeout(function () {
           btnOpenApp.style.opacity = "1";
           btnOpenApp.innerHTML = isReferralActive
-            ? "<span>Ya tengo la app · Entrar al sorteo</span> <span style='margin-left:6px;'>→</span>"
+            ? "<span>Ya tengo la app · Abrir sorteo</span> <span style='margin-left:6px;'>→</span>"
             : "<span>Ya tengo la app · Abrir en la app</span> <span style='margin-left:6px;'>→</span>";
         }, 3000);
       });
@@ -719,13 +449,8 @@
       setupCopyBtn(btnCopyLink, toastCopy);
       setupCopyBtn(btnCopyDesktop, toastCopyDesktop);
 
-      // Presentación: en WebViews integrados (Instagram/WhatsApp/Facebook) o si el usuario
-      // llega a la página web de un sorteo, mostramos la tarjeta limpia sin forzar un popup
-      // de error de esquema desconocido en navegadores sin la app instalada.
-      // (Si la app está instalada, Android App Links / iOS Universal Links la abren antes de cargar esta página,
-      // y el botón «Ya tengo la app · Entrar al sorteo» siempre está disponible a un toque).
       if (isMobile) {
-        if (!inAppBrowser && !isReferralActive) {
+        if (!inAppBrowser || inAppBrowser === 'whatsapp') {
           try {
             window.location.replace(schemeUrl);
           } catch (e) {}
@@ -734,7 +459,7 @@
         setTimeout(function () {
           loadingEl.style.display = "none";
           actionCardEl.style.display = "block";
-        }, (inAppBrowser || isReferralActive) ? 150 : 400);
+        }, inAppBrowser ? 150 : 400);
       } else {
         loadingEl.style.display = "none";
         desktopCardEl.style.display = "block";
