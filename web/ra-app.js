@@ -1345,6 +1345,7 @@
     const item = C.DISCOVER_ACCESS_ITEMS.find(x => x.slug === slug || x.id === slug) || C.DISCOVER_ACCESS_ITEMS[0];
     const cat = STATE.catalog;
     const candidates = getDiscoverSelectionItems(item, STATE.discoverSubfilter);
+    global.RAWebAnalytics?.view('discover', item.slug);
 
     let subfiltersHtml = '';
     if (item.id === 'comer') {
@@ -1430,6 +1431,7 @@
   function renderMunicipalityPage(slug) {
     const zone = C.SUGGESTED_ZONES.find(z => z.slug === slug);
     if (!zone) { renderNotFound('Municipio no encontrado', 'No disponemos de una guía específica para esta localidad.'); return; }
+    global.RAWebAnalytics?.view('municipality', zone.slug);
 
     const cat = STATE.catalog;
     const zNorm = C.stripAccents(zone.name.toLowerCase());
@@ -1527,6 +1529,10 @@
     const reviews = await API.fetchPublicReviews(biz.id);
     const isEvent = biz.isEvent;
     const isSoon = biz.isSoon;
+    const routeNow = resolveRoute(STATE.pathname);
+    if (routeNow.name === 'negocio' && String(routeNow.param).toLowerCase() === String(biz.id).toLowerCase()) {
+      global.RAWebAnalytics?.view(isEvent ? 'event' : 'business', biz.id);
+    }
     const isRecent = !isEvent && !isSoon && biz.banner.status === 'recently_opened';
     const hasRoute = !!(biz.map_geometry && (biz.map_geometry.type === 'LineString' || biz.map_geometry.type === 'Polygon') && Array.isArray(biz.map_geometry.coordinates));
     const dist = getDistKm(biz);
@@ -1636,15 +1642,15 @@
                       <div style="font-size:0.76rem; color:var(--ink-muted);">${esc(biz.municipality)}${dist != null ? ' · a ' + C.fmtDist(dist) : ''}</div>
                     </div>
                   </div>
-                  ${biz.phone ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><a href="tel:${esc(biz.phone)}" style="color:var(--brand-teal);font-weight:500;">${esc(biz.phone)}</a></div>` : ''}
-                  ${igHref ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/></svg><a href="${esc(igHref)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand-teal);font-weight:500;">${esc(biz.instagram)}</a></div>` : ''}
-                  ${biz.website ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" x2="22" y1="12" y2="12"/></svg><a href="${esc(biz.website.startsWith('http') ? biz.website : 'https://' + biz.website)}" target="_blank" rel="noopener noreferrer" style="color:var(--brand-teal);font-weight:500;">${esc(biz.website)}</a></div>` : ''}
+                  ${biz.phone ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg><a href="tel:${esc(biz.phone)}" data-ra-analytics="phone_click" style="color:var(--brand-teal);font-weight:500;">${esc(biz.phone)}</a></div>` : ''}
+                  ${igHref ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/></svg><a href="${esc(igHref)}" data-ra-analytics="instagram_click" target="_blank" rel="noopener noreferrer" style="color:var(--brand-teal);font-weight:500;">${esc(biz.instagram)}</a></div>` : ''}
+                  ${biz.website ? `<div class="info-row"><svg class="icon icon-sm" style="color:var(--ink-muted);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" x2="22" y1="12" y2="12"/></svg><a href="${esc(biz.website.startsWith('http') ? biz.website : 'https://' + biz.website)}" data-ra-analytics="website_click" target="_blank" rel="noopener noreferrer" style="color:var(--brand-teal);font-weight:500;">${esc(biz.website)}</a></div>` : ''}
                 </div>
 
                 ${!hasRoute && C.isValidCoord(biz.lat, biz.lng) ? '<div id="detailMiniMap" class="mini-map"></div>' : ''}
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
-                  <a href="${esc(mapsDirectionsUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary">Cómo llegar</a>
+                  <a href="${esc(mapsDirectionsUrl)}" data-ra-analytics="directions_click" target="_blank" rel="noopener noreferrer" class="btn-primary">Cómo llegar</a>
                   <button type="button" class="btn-outline" id="shareDetailBtn">Compartir</button>
                 </div>
 
@@ -2028,6 +2034,7 @@
     const cat = STATE.catalog;
     const normSlug = slug ? String(slug).trim().toLowerCase() : null;
     if (normSlug === 'ventajas-recien-abierto') {
+      global.RAWebAnalytics?.view('campaign', normSlug);
       renderClubPage();
       return;
     }
@@ -2039,6 +2046,7 @@
       return;
     }
 
+    global.RAWebAnalytics?.view('campaign', camp.slug);
     const allItems = cat.businesses.filter(b => b.campaign_slugs.includes(camp.slug));
     const routeItems = allItems.filter(b => b.map_geometry && b.map_geometry.type === 'LineString');
     const filtered = STATE.campFilter === 'routes' ? routeItems : allItems;
@@ -2209,6 +2217,7 @@
     const focusedPromo = targetPromoId
       ? allPromos.find(p => String(p.id).toLowerCase() === String(targetPromoId).toLowerCase())
       : null;
+    global.RAWebAnalytics?.view(focusedPromo ? 'raffle' : 'raffles', focusedPromo?.id);
 
     updatePageSeo({
       title: focusedPromo ? `${focusedPromo.title} · Sorteos · Recién Abierto` : 'Sorteos activos y premios · Recién Abierto',
@@ -2312,6 +2321,7 @@
   // 15. PANTALLA 404 REAL (NUNCA MUESTRA OTRO NEGOCIO POR DEFECTO)
   // =========================================================================
   function renderNotFound(title, subtitle) {
+    global.RAWebAnalytics?.view('not_found');
     updatePageSeo({
       title: `${title} · Recién Abierto`,
       description: subtitle,
@@ -2403,6 +2413,8 @@
     else if (r.name === 'negocio') renderBusinessDetail(r.param);
     else if (r.name === 'campana') renderCampaignPage(r.param);
     else renderNotFound('Página no encontrada', 'La dirección que buscas no existe en Recién Abierto.');
+    const analyticsKind = {home:'home',nuevas:'new_openings',proximas:'upcoming',club:'club',eventos:'plans',mapa:'map'}[r.name];
+    if (analyticsKind) global.RAWebAnalytics?.view(analyticsKind);
   }
 
   function navigate(href) {
@@ -2719,3 +2731,4 @@
 
   document.addEventListener('DOMContentLoaded', init);
 })(window);
+

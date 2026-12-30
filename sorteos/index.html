@@ -730,8 +730,10 @@
   <!-- FOOTER -->
   <footer class="footer">
     <p>© 2026 Recién Abierto · Las participaciones y sorteos se gestionan íntegramente dentro de la aplicación móvil oficial.</p>
+    <p><a href="/#cookies">Privacidad y medición de audiencia</a></p>
   </footer>
 
+  <script src="/web/ra-web-analytics.js?v=20261230analytics1"></script>
   <script>
     (function() {
       var SUPABASE_URL = 'https://ioghcoouqehcpplhspyd.supabase.co';
@@ -756,6 +758,7 @@
       //    sin destruir el historial del navegador (nunca usar location.replace).
       function checkAutoRedirect() {
         var targetPromoId = getTargetPromoId();
+        window.RAWebAnalytics?.view(targetPromoId && /^[a-f0-9-]{36}$/i.test(targetPromoId) ? "raffle" : "raffles", targetPromoId);
         var appUrl = 'recienabierto://sorteos' + (targetPromoId ? '/' + targetPromoId : '') + window.location.search;
 
         if (isAndroid || isIOS) {
@@ -993,7 +996,7 @@
                     <span class="timing-icon">📅</span>
                     <span>${escapeHtml(timing.text)}</span>
                   </div>
-                  <button type="button" class="btn-participate" onclick='openModalForPromo(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
+                  <button type="button" class="btn-participate" data-open-promo="${item.id}" onclick='openModalForPromo(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
                     <span>Participar en la app</span>
                     <span>→</span>
                   </button>
@@ -1036,7 +1039,7 @@
                     <span class="timing-icon">⏳</span>
                     <span>${escapeHtml(timing.text)}</span>
                   </div>
-                  <button type="button" class="btn-participate" style="background:var(--navy-soft);" onclick='openModalForPromo(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
+                  <button type="button" class="btn-participate" data-open-promo="${item.id}" style="background:var(--navy-soft);" onclick='openModalForPromo(${JSON.stringify(item).replace(/'/g, "&#39;")})'>
                     <span>Ver en la app</span>
                   </button>
                 </div>
@@ -1174,3 +1177,4 @@
   </script>
 </body>
 </html>
+

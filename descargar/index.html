@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
 
+  <script src="/web/ra-web-analytics.js?v=20261230analytics1"></script>
   <script>
     // Platform redirection script in head to prevent layout flash on mobile devices
     (function () {
@@ -34,9 +35,12 @@
       // Detection of Android devices
       var isAndroid = /Android/i.test(userAgent);
 
+      window.RAWebAnalytics?.view("download");
       if (isIOS) {
+        window.RAWebAnalytics?.action("store_redirect", "app-store");
         window.location.replace("https://apps.apple.com/es/app/recien-abierto/id6766087032");
       } else if (isAndroid) {
+        window.RAWebAnalytics?.action("store_redirect", "google-play");
         window.location.replace("https://play.google.com/store/apps/details?id=com.recienabierto.recienabierto");
       } else {
         // Desktop or other platform: add class to html element to display the page body
@@ -293,6 +297,7 @@
         </a>
       </div>
       
+      <a href="/#cookies" class="footer-link">Privacidad y medición de audiencia</a>
       <a href="/" class="footer-link">
         <span>Ir a la web principal</span>
         <span>&rarr;</span>
@@ -301,3 +306,4 @@
   </div>
 </body>
 </html>
+
