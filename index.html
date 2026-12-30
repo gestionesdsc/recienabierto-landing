@@ -298,12 +298,14 @@
           <li><strong>Contenido aportado por el usuario:</strong> información al proponer o publicar negocios, valoraciones e imágenes/documentos subidos voluntariamente.</li>
           <li><strong>Ubicación y notificaciones:</strong> posición aproximada o GPS solo cuando lo autorizas expresamente, y token de notificaciones push si las activas en la app.</li>
           <li><strong>Datos técnicos:</strong> información mínima necesaria para estabilidad, seguridad y prevención de abuso.</li>
+          <li><strong>Medición de audiencia web:</strong> secciones, fichas públicas, consultas y acciones de navegación, fuente de entrada por categorías y un identificador aleatorio temporal en memoria durante la visita. No se recogen coordenadas GPS, cuentas, texto de búsqueda, enlaces completos ni códigos de invitación en estas estadísticas. No se usan para perfilado ni para contar instalaciones o participaciones de sorteos.</li>
         </ul>
         <h4>3. Finalidades</h4>
         <ul>
           <li>Mostrar y gestionar negocios, aperturas, eventos, campañas y ventajas públicas.</li>
           <li>Permitir registro, inicio de sesión, fidelización Club RA y participación en sorteos desde la app.</li>
           <li>Enviar avisos si los autorizas y garantizar la seguridad del servicio.</li>
+          <li>Conocer de forma estadística el uso y la mejora de los contenidos públicos de la web. Los registros de audiencia se eliminan a los 90 días. Puedes desactivar esta medición desde la política de cookies.</li>
         </ul>
         <h4>4. Derechos y contacto</h4>
         <p>Para consultas, acceso, rectificación o supresión: <a href="mailto:info@recienabierto.com">info@recienabierto.com</a>.</p>
@@ -369,6 +371,13 @@
           <li>Preferencia local de zona o municipio elegido manualmente (`localStorage`), eliminable en cualquier momento seleccionando «Toda la provincia» o borrando los datos del navegador.</li>
           <li>Caché técnica de sesión para evitar consultas repetidas al navegar entre fichas.</li>
         </ul>
+        <h4>Estadísticas de audiencia web</h4>
+        <p>Medimos el uso de las páginas y acciones públicas con un identificador aleatorio que solo permanece en memoria durante la visita. No instalamos cookies de medición ni conservamos identificadores entre recargas. Guardamos los registros estadísticos durante 90 días y respetamos las preferencias de privacidad del navegador. La elección de desactivar la medición se conserva localmente para respetarla en futuras visitas.</p>
+        <p id="raWebAnalyticsStatus" role="status" aria-live="polite">Puedes gestionar esta medición aquí.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-outline" data-ra-analytics-preference="off">Desactivar medición</button>
+          <button type="button" class="btn-outline" data-ra-analytics-preference="on">Activar medición</button>
+        </div>
       </div>
     </div>
   </div>
@@ -396,6 +405,8 @@
   <script src="/web/ra-core.js?v=20261229e"></script>
   <script src="/web/ra-supabase.js?v=20261229e"></script>
   <script src="/web/ra-map.js?v=20261230b"></script>
-  <script src="/web/ra-app.js?v=20261230b"></script>
+  <script src="/web/ra-web-analytics.js?v=20261230analytics1"></script>
+  <script src="/web/ra-app.js?v=20261230analytics1"></script>
 </body>
 </html>
+
